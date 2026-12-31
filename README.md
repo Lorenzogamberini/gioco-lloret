@@ -3,7 +3,7 @@
 Gioco dell'oca alcolico per adulti, da 2 a 20 giocatori, con un solo telefono che passa di mano.
 Bevete responsabilmente: ogni sfida si può saltare con acqua, e chi guida non beve.
 
-**Stato:** Fase 1 di 4 (immagini, dati delle caselle, pagina di controllo).
+**Stato:** Fase 2 di 4 (gioco completo in 2D). Tabellone 3D e suoni arrivano con le prossime fasi.
 
 **Link:** https://lorenzogamberini.github.io/gioco-lloret/
 
@@ -31,6 +31,7 @@ git add -A && git commit -m "Aggiornamento" && git push
 ## Per chi mette mano al codice
 
 - `npm test`: test delle regole e dei dati. `npm run build && npm run e2e`: prove nei browser a misura di telefono.
+- `src/motore/`: tutte le regole, senza grafica. `src/ui/`: le schermate.
 - `src/dati/caselle.ts`: titoli, testi ed effetti delle 53 caselle.
 - Immagini: `python3 scripts/estrai_immagini.py Gioco_LLoret.pdf grezze`, poi `python3 scripts/converti_immagini.py grezze`.
 - PDF, strumenti e screenshot non vengono mai caricati (vedi `.gitignore`).

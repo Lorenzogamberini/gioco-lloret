@@ -1,34 +1,24 @@
-import { expect, test, type Page } from '@playwright/test';
-
-async function controllaLayout(page: Page) {
-  const r = await page.evaluate(() => ({
-    eccesso: document.documentElement.scrollWidth - innerWidth,
-    piccoli: [...document.querySelectorAll('a,button')].filter((e) => {
-      const b = e.getBoundingClientRect();
-      return b.width > 0 && (b.height < 44 || b.width < 44);
-    }).map((e) => e.textContent),
-  }));
-  expect(r).toEqual({ eccesso: 0, piccoli: [] });
-}
+import { expect, test } from '@playwright/test';
+import { controllaLayout } from './aiuti';
 
 test('pagina iniziale e pagina di controllo', async ({ page }, info) => {
   const errori: string[] = [], esterne: string[] = [];
   page.on('pageerror', (e) => errori.push(e.message));
-  page.on('request', (r) => { if (!/^(http:\/\/localhost|data:|blob:)/.test(r.url())) esterne.push(r.url()); });
+  page.on('request', (r) => { if (new URL(r.url()).origin !== new URL(info.project.use.baseURL!).origin && !/^(data|blob):/.test(r.url())) esterne.push(r.url()); });
   await page.goto('');
   await controllaLayout(page);
   await page.waitForLoadState('networkidle');
-  await page.screenshot({ path: `screenshot/fase1/${info.project.name}-inizio.png` });
-  await page.getByRole('link', { name: 'Controlla le caselle' }).click();
+  await page.screenshot({ path: `screenshot/caselle/${info.project.name}-inizio.png` });
+  await page.getByRole('link', { name: 'Le 53 caselle' }).click();
   await expect(page.locator('.controllo li')).toHaveCount(53);
   await controllaLayout(page);
   await expect.poll(() => page.locator('#casella-1 img').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBe(1024);
   await page.locator('#casella-1 img').evaluate((i: HTMLImageElement) => i.decode());
-  await page.screenshot({ path: `screenshot/fase1/${info.project.name}-controllo.png` });
+  await page.screenshot({ path: `screenshot/caselle/${info.project.name}-controllo.png` });
   const ultima = page.locator('#casella-53');
   await ultima.scrollIntoViewIfNeeded();
   await expect.poll(() => ultima.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1024);
-  await page.screenshot({ path: `screenshot/fase1/${info.project.name}-53.png` });
+  await page.screenshot({ path: `screenshot/caselle/${info.project.name}-53.png` });
   await ultima.getByRole('button').click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.getByRole('button', { name: 'Chiudi' }).click();

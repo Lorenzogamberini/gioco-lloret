@@ -5,7 +5,7 @@ const formati = { piccolo: [360, 640], verticale: [390, 844], orizzontale: [844,
 export default defineConfig({
   testDir: 'test/e2e',
   fullyParallel: true,
-  workers: 4,
+  workers: 8,
   timeout: 45_000,
   outputDir: 'test-results',
   use: { baseURL: 'http://localhost:4173/gioco-lloret/' },
