@@ -27,9 +27,11 @@ test('pagina iniziale e pagina di controllo', async ({ page }, info) => {
 });
 
 test('funziona offline dopo il primo caricamento', async ({ page, context, browserName }) => {
+  // sul sito vero si scaricano 15 MB: con una linea lenta serve piu' di mezzo minuto
+  if (process.env.SITO) test.setTimeout(150_000);
   test.skip(browserName === 'webkit', 'Playwright non simula l’offline con i service worker in WebKit');
   await page.goto('');
-  await expect(page.getByText('Pronto: funziona anche senza internet')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Pronto: funziona anche senza internet')).toBeVisible({ timeout: process.env.SITO ? 100_000 : 30_000 });
   await context.setOffline(true);
   await page.goto('#controllo');
   await page.reload();

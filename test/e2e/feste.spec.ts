@@ -110,14 +110,14 @@ test('vittoria: giro di camera, coriandoli, campione', async ({ page }, info) =>
 
 test('partita intera in 20, offline, con animazioni e suoni', async ({ page, context, browserName }, info) => {
   test.skip(!info.project.name.endsWith('verticale'), 'una volta per browser basta');
-  test.setTimeout(170_000);
+  test.setTimeout(process.env.SITO ? 260_000 : 170_000);
   const errori: string[] = [];
   page.on('pageerror', (e) => errori.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' || /context/i.test(m.text())) errori.push(m.text()); });
   await contaNote(page);
   if (browserName === 'chromium') {
     await page.goto('');
-    await expect(page.getByText('Pronto: funziona anche senza internet')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Pronto: funziona anche senza internet')).toBeVisible({ timeout: process.env.SITO ? 100_000 : 30_000 });
     await context.setOffline(true);
   }
   await riprendi(page, situazione(20, Array(20).fill(1), { dado: 'digitale', dadi: 2 }, {}, false), false);
