@@ -5,6 +5,7 @@ import { chiBeve, protetti, vicino } from '../motore/chiBeve';
 import { casella, domanda, nome, pronta } from '../motore/motore';
 import type { Azione, Id, Stato } from '../motore/tipi';
 import { Dado } from './Dado';
+import { Lancio } from './Lancio';
 import { Nome } from './Nome';
 import type { Vista } from './usaPartita';
 
@@ -61,12 +62,12 @@ export function Carta({ stato: s, vista, esegui }: { stato: Stato; vista: Vista;
           {carta && spiegazione(s, n) && <p className="spiega">{spiegazione(s, n)}</p>}
 
           {e.tipo === 'dadoBevi' && carta && (carta.dado !== undefined
-            ? <div className="esito"><Dado valore={carta.dado} gira={vista.sfida} />{!vista.sfida && <strong>{carta.dado % 2 ? 'Dispari' : 'Pari'}</strong>}</div>
+            ? <div className="esito">{fisico ? <Dado valore={carta.dado} /> : <Lancio cosa={{ tipo: 'dado', valore: carta.dado }} gira={vista.sfida} />}{!vista.sfida && <strong>{carta.dado % 2 ? 'Dispari' : 'Pari'}</strong>}</div>
             : fisico ? <div className="numeri" role="group" aria-label="Numero uscito">{SEI.map((v) => <button key={v} onClick={() => esegui({ tipo: 'dadoSfida', valore: v })}>{v}</button>)}</div>
               : <button className="bottone" onClick={() => esegui({ tipo: 'dadoSfida', valore: tiraDado() })}>Tira il dado</button>)}
 
           {e.tipo === 'moneta' && carta && (carta.moneta
-            ? <div className="esito"><span className={`moneta ${vista.sfida ? 'gira' : ''}`}>{vista.sfida ? '?' : carta.moneta === 'testa' ? 'T' : 'C'}</span>{!vista.sfida && <strong>{carta.moneta === 'testa' ? 'Testa' : 'Croce'}</strong>}</div>
+            ? <div className="esito"><Lancio cosa={{ tipo: 'moneta', esito: carta.moneta }} gira={vista.sfida} />{!vista.sfida && <strong>{carta.moneta === 'testa' ? 'Testa' : 'Croce'}</strong>}</div>
             : <>
               <button className="bottone" onClick={() => esegui({ tipo: 'moneta', esito: tiraDado(2) === 1 ? 'testa' : 'croce' })}>Lancia la moneta</button>
               {fisico && <div className="scelte"><button onClick={() => esegui({ tipo: 'moneta', esito: 'testa' })}>È uscita testa</button><button onClick={() => esegui({ tipo: 'moneta', esito: 'croce' })}>È uscita croce</button></div>}

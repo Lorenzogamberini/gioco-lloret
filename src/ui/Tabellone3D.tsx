@@ -1,0 +1,52 @@
+import { useEffect, useRef, useState } from 'react';
+import { CASELLE, immagine, miniatura } from '../dati/caselle';
+import type { Stato } from '../motore/tipi';
+import type { Scena } from '../scena/scena';
+import { Tabellone } from './Tabellone';
+import type { Vista } from './usaPartita';
+
+/** Il tabellone in 3D a tutto schermo. Se il telefono non lo regge, resta quello in 2D. */
+export function Tabellone3D({ stato, vista, coperta, leggera, onLenta }: { stato: Stato; vista: Vista; coperta: boolean; leggera: boolean; onLenta: () => void }) {
+  const tela = useRef<HTMLCanvasElement>(null), spazio = useRef<HTMLDivElement>(null), scena = useRef<Scena | null>(null);
+  const [zoom, setZoom] = useState<number | null>(null);
+  const [rotto, setRotto] = useState(false);
+  const [vita, setVita] = useState(0);
+  const lenta = useRef(onLenta); lenta.current = onLenta;
+
+  const guarda = vista.viaggio || coperta ? null : zoom;
+  const situazione = { posizioni: vista.posizioni, turno: stato.turno, viaggio: vista.viaggio, passo: vista.passo, dadi: vista.viaggio ? vista.dadi : null, zoom: guarda, coperta };
+  const ultima = useRef(situazione); ultima.current = situazione;
+
+  useEffect(() => {
+    let vivo = true, osserva: ResizeObserver | undefined;
+    const c = tela.current!, s = spazio.current!;
+    const persa = (e: Event) => { e.preventDefault(); if (vivo) setVita((v) => v + 1); };
+    import('../scena/scena').then(({ Scena }) => {
+      if (!vivo) return;
+      const x = new Scena(c, stato.giocatori, {
+        leggera, grande: immagine(53), miniature: CASELLE.slice(0, 52).map((k) => miniatura(k.numero)), onLenta: () => lenta.current(),
+      });
+      scena.current = x;
+      const misura = () => { const r = c.getBoundingClientRect(), q = s.getBoundingClientRect(); x.misura(r.width, r.height, { x: q.left - r.left, y: q.top - r.top, w: q.width, h: q.height }); };
+      osserva = new ResizeObserver(misura); osserva.observe(s); osserva.observe(c); misura();
+      x.aggiorna(ultima.current);
+      c.addEventListener('webglcontextlost', persa);
+    }).catch((e: unknown) => { console.warn('3D non disponibile', e); if (vivo) setRotto(true); });
+    return () => { vivo = false; c.removeEventListener('webglcontextlost', persa); osserva?.disconnect(); scena.current?.distruggi(); scena.current = null; };
+  }, [leggera, vita, stato.giocatori]);
+
+  useEffect(() => { scena.current?.aggiorna(ultima.current); });
+  useEffect(() => { if (vista.viaggio) setZoom(null); }, [vista.viaggio]);
+
+  if (rotto || vita > 3) return <div className="campo"><Tabellone giocatori={stato.giocatori} posizioni={vista.posizioni} turno={stato.turno} /></div>;
+  const c = guarda ? CASELLE[guarda - 1] : null;
+  return <>
+    {/* una tela nuova a ogni ripartenza: il contesto grafico di quella vecchia non e' riutilizzabile */}
+    <canvas key={`${leggera}-${vita}`} ref={tela} className="scena" role="img"
+      aria-label={`Tabellone: ${stato.giocatori.map((g) => `${g.nome} alla ${vista.posizioni[g.id]}`).join(', ')}`}
+      onClick={(e) => { if (!vista.viaggio) setZoom(zoom ? null : scena.current?.tocca(e.clientX, e.clientY) ?? null); }} />
+    <div className="campo spazio" ref={spazio}>
+      {c && <button className="didascalia" onClick={() => setZoom(null)}><span><b>{c.numero}</b> {c.titolo}</span><small>Torna al tabellone</small></button>}
+    </div>
+  </>;
+}

@@ -1,24 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { applica, nuovaPartita } from '../../src/motore/motore';
-import type { Azione, Giocatore, Opzioni, Stato } from '../../src/motore/tipi';
-import { controllaLayout, riprendi, salvata } from './aiuti';
-
-const NOMI = ['Marco', 'Giulia', 'Lorenza', 'Alessandro', 'Bea', 'Massimiliano', 'Sofia', 'Teo', 'Francesca', 'Nico', 'Valentina', 'Edo', 'Chiara', 'Jacopo', 'Marta', 'Riccardo', 'Anna', 'Tommaso', 'Ludovica', 'Gio'];
-const PEDINE = ['boccale', 'fenicottero', 'squalo', 'palma', 'anguria', 'ciabatta', 'pallone', 'bottiglia', 'cocktail', 'ananas', 'polpo', 'granchio', 'tartaruga', 'occhiali', 'gelato', 'cocco', 'delfino', 'ombrellone', 'salvagente', 'chitarra'];
-const COLORI = ['#ff5a5f', '#3fa9ff', '#ffd23f', '#3ddc84', '#c77dff', '#ff8c2b'];
-
-const gruppo = (n: number, completi = true): Giocatore[] => NOMI.slice(0, n).map((nome, i) => ({
-  id: `g${i}`, nome, pedina: PEDINE[i], colore: COLORI[i % 6],
-  profilo: completi || i % 2 ? { sesso: i % 2 ? 'F' : 'M', nascita: `${1985 + i}-0${1 + (i % 9)}-15`, altezza: 160 + i * 2, occhi: i % 3 ? 'scuri' : 'chiari', biondo: i % 4 === 0, tatuaggi: i % 2 === 0, studente: i % 3 === 0, lavoratore: i % 2 === 1, coppia: 'nessuno' } : {},
-}));
-function situazione(n: number, posizioni: number[], o: Opzioni = { dado: 'fisico', dadi: 1 }, extra: Partial<Stato> = {}, completi = true): Stato {
-  const s = applica(nuovaPartita(gruppo(n, completi), o), { tipo: 'fatto' }).stato;
-  return { ...s, posizioni: Object.fromEntries(s.posti.map((id, i) => [id, posizioni[i] ?? 1 + ((i * 7) % 48)])), ...extra };
-}
-const dopo = (s: Stato, ...a: Azione[]) => a.reduce((x, y) => applica(x, y).stato, s);
+import type { Stato } from '../../src/motore/tipi';
+import { controllaLayout, dopo, riprendi, salvata, situazione } from './aiuti';
 
 test('configurazione: nomi, profilo, coppie, minorenni, gruppo, partita', async ({ page }, info) => {
-  const foto = (n: string) => page.screenshot({ path: `screenshot/fase2/${info.project.name}-${n}.png` });
+  const foto = (n: string) => page.screenshot({ path: `screenshot/fase3/${info.project.name}-${n}.png` });
   await page.goto('');
   await controllaLayout(page);
   await foto('01-inizio');
@@ -80,11 +65,11 @@ test('configurazione: nomi, profilo, coppie, minorenni, gruppo, partita', async 
 test('catena 49 → 39 → 41 con animazioni e avvisi, poi annulla', async ({ page }, info) => {
   await riprendi(page, situazione(6, [43, 10, 22, 5, 30, 51]), false);
   await controllaLayout(page);
-  await page.screenshot({ path: `screenshot/fase2/${info.project.name}-06-turno-dado-vero.png` });
+  await page.screenshot({ path: `screenshot/fase3/${info.project.name}-06-turno-dado-vero.png` });
   await page.getByRole('button', { name: '6', exact: true }).click();
   await expect(page.getByText('49: vai alla 39')).toBeVisible();
   await expect(page.getByRole('dialog')).toBeHidden();
-  await page.screenshot({ path: `screenshot/fase2/${info.project.name}-07-catena.png` });
+  await page.screenshot({ path: `screenshot/fase3/${info.project.name}-07-catena.png` });
   await expect(page.getByText('39: avanza alla 41')).toBeVisible({ timeout: 8000 });
   await expect(page.getByRole('dialog')).toContainText('Belen', { timeout: 8000 });
   await expect(page.getByRole('dialog')).toContainText('49: vai alla 39');
@@ -120,18 +105,18 @@ for (const [nome, crea, testo] of carte) test(`carta ${nome}`, async ({ page }, 
   // Chi beve (o la prima scelta da fare) si vede senza scorrere.
   await page.locator('.figura').evaluate((i: HTMLImageElement) => i.decode());
   await expect(page.locator('.bevono li, .persone button, .numeri button, .tiri li').first()).toBeInViewport({ ratio: 0.6 });
-  await page.screenshot({ path: `screenshot/fase2/${info.project.name}-${nome}.png` });
+  await page.screenshot({ path: `screenshot/fase3/${info.project.name}-${nome}.png` });
 });
 
 test('20 pedine sulla stessa casella, 2 dadi veri, cassetto', async ({ page }, info) => {
   await riprendi(page, situazione(20, Array(20).fill(24), { dado: 'fisico', dadi: 2 }, effetti));
   await controllaLayout(page);
   await expect(page.getByRole('button', { name: '12', exact: true })).toBeInViewport({ ratio: 1 });
-  await page.screenshot({ path: `screenshot/fase2/${info.project.name}-20-venti-pedine.png` });
+  await page.screenshot({ path: `screenshot/fase3/${info.project.name}-20-venti-pedine.png` });
   await page.getByRole('button', { name: /^Turni/ }).click();
   await page.locator('.cassetto').evaluate((d) => Promise.all(d.getAnimations().map((a) => a.finished)));
   await controllaLayout(page);
-  await page.screenshot({ path: `screenshot/fase2/${info.project.name}-21-cassetto.png` });
+  await page.screenshot({ path: `screenshot/fase3/${info.project.name}-21-cassetto.png` });
   await page.getByRole('button', { name: /Togli: .*prigione/ }).click();
   expect((await salvata(page)).prigione).toEqual([]);
   await page.getByRole('button', { name: 'Chiudi' }).click();
@@ -142,7 +127,7 @@ test('correzione a mano e parità nella 22', async ({ page }, info) => {
   await page.getByRole('button', { name: '1', exact: true }).click();
   await expect(page.getByText('Con chi si scambia Marco?')).toBeVisible();
   await controllaLayout(page);
-  await page.screenshot({ path: `screenshot/fase2/${info.project.name}-22-parita.png` });
+  await page.screenshot({ path: `screenshot/fase3/${info.project.name}-22-parita.png` });
   await page.getByRole('button', { name: 'Lorenza' }).click();
   await expect(page.getByRole('dialog')).toContainText('Cambio giro');
   await page.getByRole('button', { name: 'Correggi chi beve' }).click();
@@ -182,7 +167,7 @@ for (const [n, dado, dadi] of [[20, 'digitale', 1], [2, 'fisico', 2]] as const) 
   expect(errori).toEqual([]);
   await expect(page.getByRole('heading', { name: /è un drago/ })).toBeVisible();
   await controllaLayout(page);
-  await page.screenshot({ path: `screenshot/fase2/${info.project.name}-30-fine-${n}.png` });
+  await page.screenshot({ path: `screenshot/fase3/${info.project.name}-30-fine-${n}.png` });
   await page.getByRole('button', { name: 'Annulla l’ultimo tiro' }).click();
   await expect(page.getByRole('heading', { name: /Tocca a/ })).toBeVisible();
 });

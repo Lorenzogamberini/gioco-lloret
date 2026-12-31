@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { archivio, type Bozza } from '../archivio';
-import { simbolo } from '../dati/pedine';
 import type { Giocatore, Id, Opzioni } from '../motore/tipi';
 import { Conferma } from './Conferma';
 import { MAX, MIN, TOTALE_VOCI, aggiungi, compilate, nomeDi, problema, togli } from './giocatori';
+import { Pedina } from './Pedina';
 import { SchedaGiocatore } from './SchedaGiocatore';
 
 const VUOTA: Bozza = { giocatori: aggiungi(aggiungi([])), opzioni: { dado: 'digitale', dadi: 1 } };
@@ -79,7 +79,7 @@ export function Configura({ iniziale, onEsci, onInizia }: { iniziale: Bozza | nu
       <ol className="elenco" ref={lista}>
         {giocatori.map((g, i) => (
           <li key={g.id}>
-            <span className="pedina" style={{ background: g.colore }} aria-hidden="true">{simbolo(g.pedina)}</span>
+            <span className="pedina" style={{ background: g.colore }} aria-hidden="true"><Pedina id={g.pedina} /></span>
             <input aria-label={`Nome del giocatore ${i + 1}`} value={g.nome} placeholder={`Giocatore ${i + 1}`} maxLength={14} autoComplete="off" autoCapitalize="words" enterKeyHint={i < giocatori.length - 1 ? 'next' : 'done'}
               onChange={(e) => setGiocatori(giocatori.map((x) => (x.id === g.id ? { ...x, nome: e.target.value } : x)))}
               onKeyDown={(e) => {

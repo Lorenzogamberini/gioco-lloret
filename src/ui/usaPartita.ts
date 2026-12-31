@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { archivio } from '../archivio';
 import { applica } from '../motore/motore';
+import { AVVISO, LANCIO, LETTURA_DADO, SCAMBIO, passo } from '../scena/tempi';
 import type { Azione, Evento, Id, Stato } from '../motore/tipi';
 
 /** Cio' che si vede sul tabellone mentre gli eventi vengono riprodotti. */
@@ -8,6 +9,8 @@ export interface Vista {
   posizioni: Record<Id, number>;
   /** Pedina in viaggio: finche' c'e' un viaggio la carta resta nascosta. */
   viaggio: boolean;
+  /** Durata in millisecondi del saltello in corso. */
+  passo: number;
   /** Dado o moneta di una sfida che sta girando dentro la carta. */
   sfida: boolean;
   dadi: { valori: number[]; gira: boolean } | null;
@@ -16,7 +19,7 @@ export interface Vista {
   passaggi: string[];
 }
 
-const ferma = (s: Stato, passaggi: string[] = []): Vista => ({ posizioni: s.posizioni, viaggio: false, sfida: false, dadi: null, avviso: null, passaggi });
+const ferma = (s: Stato, passaggi: string[] = []): Vista => ({ posizioni: s.posizioni, viaggio: false, passo: 300, sfida: false, dadi: null, avviso: null, passaggi });
 
 export function usaPartita(iniziale: Stato) {
   const [stato, setStato] = useState(iniziale);
@@ -43,23 +46,27 @@ export function usaPartita(iniziale: Stato) {
     const passaggi = [...(stessaMossa ? ultimi.current : []), ...eventi.flatMap((e) => (e.tipo === 'avviso' ? [e.testo] : []))];
     ultimi.current = passaggi;
     const viaggio = eventi.some((e) => e.tipo === 'salto' || e.tipo === 'scambio');
-    const sfida = !viaggio && eventi.some((e) => e.tipo === 'dado' || e.tipo === 'moneta');
+    // Col dado vero il numero si e' gia' visto sul tavolo: niente dado sullo schermo.
+    const fisico = dopo.opzioni.dado === 'fisico';
+    const sfida = !viaggio && eventi.some((e) => (e.tipo === 'dado' && !fisico) || e.tipo === 'moneta');
     if (!viaggio && !sfida) { setVista(ferma(dopo, passaggi)); return; }
     let v: Vista = { ...ferma(prima, passaggi), viaggio, sfida };
     const mostra = (c: Partial<Vista>) => { if (!salta.current && !smontato.current) { v = { ...v, ...c }; setVista(v); } };
     for (const e of eventi) {
       if (salta.current) break;
       if (e.tipo === 'dado') {
-        mostra({ dadi: { valori: e.valori, gira: true } }); await attendi(900);
-        mostra({ dadi: { valori: e.valori, gira: false } }); await attendi(viaggio ? 700 : 0);
-      } else if (e.tipo === 'moneta') { mostra({}); await attendi(1100);
-      } else if (e.tipo === 'avviso') { mostra({ avviso: e.testo }); await attendi(1500);
+        if (fisico) continue;
+        mostra({ dadi: { valori: e.valori, gira: true } }); await attendi(LANCIO);
+        mostra({ dadi: { valori: e.valori, gira: false } }); await attendi(viaggio ? LETTURA_DADO : 0);
+        mostra({ dadi: null });
+      } else if (e.tipo === 'moneta') { mostra({}); await attendi(LANCIO);
+      } else if (e.tipo === 'avviso') { mostra({ avviso: e.testo }); await attendi(AVVISO);
       } else if (e.tipo === 'salto') {
-        const passo = Math.max(60, Math.min(260, 2600 / e.percorso.length));
-        for (const n of e.percorso) { if (salta.current) break; mostra({ posizioni: { ...v.posizioni, [e.id]: n } }); await attendi(passo); }
-        await attendi(350);
+        const ms = passo(e.percorso.length);
+        for (const n of e.percorso) { if (salta.current) break; mostra({ posizioni: { ...v.posizioni, [e.id]: n }, passo: ms }); await attendi(ms); }
+        mostra({ avviso: null }); await attendi(450);
       } else if (e.tipo === 'scambio') {
-        mostra({ posizioni: { ...v.posizioni, [e.a]: e.casellaA, [e.b]: e.casellaB } }); await attendi(900);
+        mostra({ posizioni: { ...v.posizioni, [e.a]: e.casellaA, [e.b]: e.casellaB } }); await attendi(SCAMBIO + 200);
       }
     }
     if (!smontato.current) setVista(ferma(dopo, passaggi));

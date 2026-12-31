@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import { COLORI, PEDINE, simbolo } from '../dati/pedine';
+import { COLORI, PEDINE } from '../dati/pedine';
 import type { Giocatore, Profilo } from '../motore/tipi';
+import { Pedina } from './Pedina';
 import { aggiornaProfilo, limiteMaggiorenni, nomeDi } from './giocatori';
 
 type Voce<T> = readonly [T, string];
@@ -32,7 +33,7 @@ export function SchedaGiocatore({ giocatori, indice, onCambia, onVai, onChiudi, 
     <main className="modulo">
       <header>
         <button className="indietro" onClick={onChiudi}>Lista giocatori</button>
-        <h1><span className="pedina" style={{ background: g.colore }} aria-hidden="true">{simbolo(g.pedina)}</span> {nome}</h1>
+        <h1><span className="pedina" style={{ background: g.colore }} aria-hidden="true"><Pedina id={g.pedina} /></span> {nome}</h1>
         <p className="aiuto">Compila quello che vuoi: ciò che manca lo chiederemo sulla carta. Resta solo su questo telefono.</p>
       </header>
       <Scelta titolo="Sesso" valore={p.sesso} voci={[['F', 'Ragazza'], ['M', 'Ragazzo'], ['X', 'Altro']] as const} onScegli={(sesso) => profilo({ sesso })} />
@@ -65,7 +66,7 @@ export function SchedaGiocatore({ giocatori, indice, onCambia, onVai, onChiudi, 
         </select>
       </label>
       <fieldset className="griglia"><legend>Pedina</legend>
-        {PEDINE.map(([id, s, n]) => <button key={id} aria-label={n} aria-pressed={g.pedina === id} disabled={occupato(id, g.colore)} onClick={() => campo({ pedina: id })}>{s}</button>)}
+        {PEDINE.map(([id, , n]) => <button key={id} aria-label={n} aria-pressed={g.pedina === id} disabled={occupato(id, g.colore)} onClick={() => campo({ pedina: id })}><Pedina id={id} /></button>)}
       </fieldset>
       <fieldset className="griglia colori"><legend>Colore</legend>
         {COLORI.map(([c, n]) => <button key={c} aria-label={n} aria-pressed={g.colore === c} disabled={occupato(g.pedina, c)} style={{ background: c }} onClick={() => campo({ colore: c })} />)}

@@ -8,8 +8,9 @@ export default defineConfig({
   workers: 8,
   timeout: 45_000,
   outputDir: 'test-results',
-  use: { baseURL: 'http://localhost:4173/gioco-lloret/' },
-  webServer: { command: 'npx vite preview --port 4173 --strictPort', url: 'http://localhost:4173/gioco-lloret/', reuseExistingServer: false },
+  // SITO=https://... prova il sito pubblicato invece della copia locale
+  use: { baseURL: process.env.SITO ?? 'http://localhost:4173/gioco-lloret/' },
+  webServer: process.env.SITO ? undefined : { command: 'npx vite preview --port 4173 --strictPort', url: 'http://localhost:4173/gioco-lloret/', reuseExistingServer: false },
   projects: Object.entries(formati).flatMap(([nome, [width, height]]) => [
     { name: `chrome-${nome}`, use: { browserName: 'chromium' as const, channel: 'chrome', viewport: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } },
     { name: `safari-${nome}`, use: { browserName: 'webkit' as const, viewport: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } },

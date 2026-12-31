@@ -26,5 +26,10 @@ export const archivio = {
   eliminaGruppo: (nome: string) => scrivi('gruppi', archivio.gruppi().filter((x) => x.nome !== nome)),
   veloce: () => leggi<boolean>('veloce') === true,
   salvaVeloce: (v: boolean) => scrivi('veloce', v),
+  grafica: () => leggi<'auto' | 'leggera' | 'completa'>('grafica') ?? 'auto',
+  salvaGrafica: (g: 'auto' | 'leggera' | 'completa') => { togli('lento'); scrivi('grafica', g); },
+  /** Vero se su questo telefono la grafica completa e' andata a scatti. */
+  lento: () => leggi<boolean>('lento') === true,
+  segnaLento: () => scrivi('lento', true),
   cancellaTutto: () => { try { Object.keys(localStorage).filter((k) => k.startsWith(PREFISSO)).forEach((k) => localStorage.removeItem(k)); } catch { /* niente da fare */ } },
 };

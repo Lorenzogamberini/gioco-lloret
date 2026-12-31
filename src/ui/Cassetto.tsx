@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { nome, ordineTurni } from '../motore/motore';
 import type { Azione, Stato } from '../motore/tipi';
+import type { Grafica } from '../scena/qualita';
 import { Nome } from './Nome';
 
-export function Cassetto({ stato: s, esegui, veloce, cambiaVeloce, onChiudi, onEsci }: {
-  stato: Stato; esegui: (a: Azione) => void; veloce: boolean; cambiaVeloce: () => void; onChiudi: () => void; onEsci: () => void;
+export function Cassetto({ stato: s, esegui, veloce, cambiaVeloce, grafica, cambiaGrafica, leggera, onChiudi, onEsci }: {
+  stato: Stato; esegui: (a: Azione) => void; veloce: boolean; cambiaVeloce: () => void; grafica: Grafica; cambiaGrafica: (g: Grafica) => void; leggera: boolean; onChiudi: () => void; onEsci: () => void;
 }) {
   const d = useRef<HTMLDialogElement>(null);
   useEffect(() => { d.current?.showModal(); }, []);
@@ -28,6 +29,9 @@ export function Cassetto({ stato: s, esegui, veloce, cambiaVeloce, onChiudi, onE
         <h3>Ordine dei turni{s.verso === -1 && ' (giro invertito)'}</h3>
         <ol>{ordineTurni(s).map((id) => <li key={id}><Nome stato={s} id={id} /><span>casella {s.posizioni[id]}</span></li>)}</ol>
         <button className="interruttore" role="switch" aria-checked={veloce} onClick={cambiaVeloce}>Salta sempre le animazioni</button>
+        <fieldset className="scelte"><legend>Grafica{grafica === 'auto' && ` (ora ${leggera ? 'leggera' : 'completa'})`}</legend>
+          {([['auto', 'Auto'], ['leggera', 'Leggera'], ['completa', 'Completa']] as const).map(([v, t]) => <button key={v} aria-pressed={grafica === v} onClick={() => cambiaGrafica(v)}>{t}</button>)}
+        </fieldset>
         <button className="bottone quieto" onClick={onEsci}>Esci (la partita resta salvata)</button>
       </div>
     </dialog>
