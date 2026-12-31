@@ -11,6 +11,7 @@ import { Cassetto } from './Cassetto';
 import { Coriandoli } from './Coriandoli';
 import { Nome } from './Nome';
 import { Pedina } from './Pedina';
+import { Recap } from './Recap';
 import { Tabellone3D } from './Tabellone3D';
 import { usaPartita, useSchermoAcceso } from './usaPartita';
 
@@ -18,6 +19,7 @@ export function Partita({ iniziale, onEsci, onRivincita }: { iniziale: Stato; on
   const p = usaPartita(iniziale);
   const { stato: s, vista, esegui } = p;
   const [cassetto, setCassetto] = useState(false);
+  const [recap, setRecap] = useState(false);
   const [muto, setMuto] = useState(eMuto);
   const [grafica, setGrafica] = useState<Grafica>(archivio.grafica);
   const [leggera, setLeggera] = useState(() => eLeggera(grafica));
@@ -39,11 +41,13 @@ export function Partita({ iniziale, onEsci, onRivincita }: { iniziale: Stato; on
       {campione && <span className="campione" style={{ background: campione.colore }}><Pedina id={campione.pedina} /></span>}
       <h1>{nome(s, f.vincitore)} è un drago!</h1>
       <p>Partita finita. Gli altri svuotano il bicchiere.</p>
-      <button className="bottone" onClick={onRivincita}>Rivincita</button>
+      <button className="bottone" onClick={() => setRecap(true)}>Recap bevute</button>
+      <button className="bottone quieto" onClick={onRivincita}>Rivincita</button>
       <button className="bottone quieto" onClick={onEsci}>Torna all’inizio</button>
       <button className="testuale" onClick={() => esegui({ tipo: 'annulla' })}>Annulla l’ultimo tiro</button>
     </main>
     {coriandoli}
+    {recap && <Recap stato={s} onChiudi={() => setRecap(false)} />}
   </>;
 
   return <>
@@ -79,8 +83,9 @@ export function Partita({ iniziale, onEsci, onRivincita }: { iniziale: Stato; on
         </div>}
       </aside>
       {inCarta && <Carta key={`${s.storia.length}-${s.turno}-${f.tipo}`} stato={s} vista={vista} esegui={esegui} />}
-      {cassetto && <Cassetto stato={s} esegui={esegui} veloce={p.veloce} cambiaVeloce={p.cambiaVeloce} grafica={grafica} cambiaGrafica={cambiaGrafica} leggera={leggera} onChiudi={() => setCassetto(false)} onEsci={onEsci} />}
+      {cassetto && <Cassetto stato={s} esegui={esegui} veloce={p.veloce} cambiaVeloce={p.cambiaVeloce} grafica={grafica} cambiaGrafica={cambiaGrafica} leggera={leggera} onRecap={() => setRecap(true)} onChiudi={() => setCassetto(false)} onEsci={onEsci} />}
     </main>
     {coriandoli}
+    {recap && <Recap stato={s} onChiudi={() => setRecap(false)} />}
   </>;
 }

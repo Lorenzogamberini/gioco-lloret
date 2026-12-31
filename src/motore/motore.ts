@@ -1,5 +1,6 @@
 import { CASELLE, type Effetto } from '../dati/caselle';
 import { chiBeve, giroDaSinistra, pedineVicine, perCriterio, vicino } from './chiBeve';
+import { contoVuoto, segna } from './conto';
 import type { Azione, Carta, Dinamico, Evento, Giocatore, Id, Opzioni, Stato } from './tipi';
 
 export const FINE = 53;
@@ -13,7 +14,7 @@ export function nuovaPartita(giocatori: Giocatore[], opzioni: Opzioni): Stato {
   return {
     versione: 1, giocatori, opzioni, posti, verso: 1, turno: posti[0],
     posizioni: Object.fromEntries(posti.map((id) => [id, 1])),
-    prigione: [], astemi: [], cozze: [], storia: [],
+    prigione: [], astemi: [], cozze: [], conto: contoVuoto(), storia: [],
     fase: { tipo: 'carta', casella: 1, iniziale: true, bevono: [...posti], esclusi: [], daVerificare: [] },
   };
 }
@@ -120,6 +121,7 @@ function esegui(s: Stato, a: Azione, ev: Evento[]): boolean {
     case 'fatto':
     case 'salta': {
       if (f.tipo === 'fermo') { fineTurno(s, ev); return true; }
+      if (a.tipo === 'fatto' && (f.tipo === 'sorsoCozza' || (f.tipo === 'carta' && pronta(s)))) segna(s);
       if (f.tipo === 'sorsoCozza') { s.fase = { tipo: 'tiro', saltati: f.saltati }; return true; }
       if (f.tipo !== 'carta' || (a.tipo === 'fatto' && !pronta(s))) return false;
       chiudiCarta(s, f, a.tipo === 'salta', ev);
@@ -128,8 +130,8 @@ function esegui(s: Stato, a: Azione, ev: Evento[]): boolean {
   }
 }
 
-const dinamico = ({ posti, verso, turno, posizioni, prigione, astemi, cozze, fase }: Stato): Dinamico =>
-  ({ posti, verso, turno, posizioni, prigione, astemi, cozze, fase });
+const dinamico = ({ posti, verso, turno, posizioni, prigione, astemi, cozze, conto, fase }: Stato): Dinamico =>
+  ({ posti, verso, turno, posizioni, prigione, astemi, cozze, conto, fase });
 
 function ricorda(s: Stato) {
   s.storia = [...s.storia, structuredClone(dinamico(s))].slice(-MAX_STORIA);

@@ -76,7 +76,7 @@ export class Scena {
   private avvii = 0;
 
   constructor(private readonly tela: HTMLCanvasElement, private readonly giocatori: Giocatore[], private readonly o: {
-    leggera: boolean; miniature: string[]; grande: string; onLenta?: () => void;
+    leggera: boolean; miniature: string[]; grande: string; onLenta?: () => void; onRotta?: () => void;
   }) {
     this.renderer = new THREE.WebGLRenderer({ canvas: tela, antialias: !o.leggera, powerPreference: o.leggera ? 'default' : 'high-performance' });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, o.leggera ? 1.5 : 2));
@@ -192,6 +192,14 @@ export class Scena {
 
   private fotogramma = (ora: number) => {
     this.raf = requestAnimationFrame(this.fotogramma);
+    try { this.disegna(ora); } catch (e) {
+      cancelAnimationFrame(this.raf);
+      console.warn('scena 3D interrotta', e);
+      this.o.onRotta?.();
+    }
+  };
+
+  private disegna(ora: number) {
     const s = this.s, trascorso = ora - this.prima;
     if (!s || s.coperta || document.hidden) { this.prima = ora; this.avvii = 0; return; }
     // A riposo: la grafica leggera si ferma, quella completa scende a 30 fotogrammi al secondo.
@@ -201,7 +209,7 @@ export class Scena {
     if (this.sveglia) this.cronometra(trascorso);
     this.sveglia = this.muovi(dt, ora / 1000);
     this.renderer.render(this.scena, this.camera);
-  };
+  }
 
   /** Fa avanzare tutto; vero finche' qualcosa si muove ancora. */
   private muovi(dt: number, ora: number): boolean {

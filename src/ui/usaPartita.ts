@@ -123,8 +123,11 @@ export function usaPartita(iniziale: Stato) {
     // Prima la vista, poi lo stato: cosi' la carta non compare finche' la pedina viaggia.
     const fine = riproduci(prima, dopo, eventi, azione);
     setStato(dopo);
-    await fine;
-    occupato.current = false;
+    // Un errore di grafica o di audio non deve mai fermare il gioco: si passa subito al risultato.
+    try { await fine; } catch (e) {
+      console.warn('animazione interrotta', e);
+      if (!smontato.current) setVista(ferma(dopo, ultimi.current));
+    } finally { occupato.current = false; }
   }, []);
 
   return {

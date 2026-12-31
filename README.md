@@ -1,4 +1,4 @@
-# Gioco Lloret
+# Sei un Drago
 
 Gioco dell'oca alcolico per adulti, da 2 a 20 giocatori, con un solo telefono che passa di mano.
 Bevete responsabilmente: ogni sfida si può saltare con acqua, e chi guida non beve.
@@ -9,6 +9,9 @@ Bevete responsabilmente: ogni sfida si può saltare con acqua, e chi guida non b
 
 - **iPhone:** apri il link con Safari, tocca Condividi, poi "Aggiungi alla schermata Home".
 - **Android:** apri il link con Chrome, tocca il menu ⋮, poi "Aggiungi a schermata Home" o "Installa app".
+
+Su iPhone l'icona già installata non cambia da sola: per vedere quella nuova va tolta e rimessa, ma così si cancellano
+gruppi e partita salvati nell'app.
 
 Apri il gioco dall'icona una volta con internet e aspetta la scritta "Pronto: funziona anche senza internet".
 Da lì in poi funziona anche in modalità aereo.
@@ -22,6 +25,9 @@ Su iPhone installa l'app **prima** di inserire i giocatori: Safari e l'app insta
 4. "Annulla tiro" torna indietro. Se chiudi il gioco, "Riprendi partita" riparte da dove eravate.
 
 Nel pannello "Turni" trovi l'ordine, gli effetti attivi, "Salta sempre le animazioni" e la grafica.
+"Recap bevute", lì e a fine partita, dice quanto ha bevuto ognuno, quanto ha fatto bere e a chi. "Bevi" senza numero
+vale 1 sorso; waterfall, cocktail, vodka e bicchiere finale si contano a parte. Le sfide saltate non contano.
+
 Toccando una casella la si guarda da vicino, con i nomi di chi c'è sopra.
 
 ### Suoni
@@ -70,4 +76,5 @@ export PATH="$PWD/.strumenti/gh/bin:$PWD/.strumenti/node/bin:$PATH"
 - `src/scena/`: spiaggia, spirale, pedine, dado, moneta e feste in Three.js. Non decide nulla.
 - `src/audio/`: suoni generati nel codice, senza file audio.
 - Immagini: `python3 scripts/estrai_immagini.py Gioco_LLoret.pdf grezze`, poi `python3 scripts/converti_immagini.py grezze`.
+- Icone e logo: `python3 scripts/icone.py`, a partire da `scripts/logo.webp`.
 - PDF, strumenti e screenshot non vengono mai caricati (vedi `.gitignore`).

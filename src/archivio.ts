@@ -1,6 +1,8 @@
 /** Tutto resta nel browser: nessun dato esce mai dal telefono. */
 import type { Giocatore, Opzioni, Stato } from './motore/tipi';
 
+import { contoVuoto } from './motore/conto';
+
 export interface Bozza { giocatori: Giocatore[]; opzioni: Opzioni }
 export interface Gruppo { nome: string; giocatori: Giocatore[] }
 
@@ -15,8 +17,14 @@ function scrivi(chiave: string, valore: unknown): boolean {
 }
 const togli = (chiave: string) => { try { localStorage.removeItem(PREFISSO + chiave); } catch { /* niente da fare */ } };
 
+/** Le partite salvate prima del recap non hanno il conto: si parte da zero, anche tornando indietro. */
+function conConto(s: Stato): Stato {
+  const vuoto = () => ({ ...contoVuoto(), parziale: true });
+  return { ...s, conto: s.conto ?? vuoto(), storia: (s.storia ?? []).map((d) => ({ ...d, conto: d.conto ?? vuoto() })) };
+}
+
 export const archivio = {
-  partita: () => { const s = leggi<Stato>('partita'); return s?.versione === 1 && s.fase && s.giocatori?.length ? s : null; },
+  partita: () => { const s = leggi<Stato>('partita'); return s?.versione === 1 && s.fase && s.giocatori?.length ? conConto(s) : null; },
   salvaPartita: (s: Stato) => scrivi('partita', s),
   chiudiPartita: () => togli('partita'),
   bozza: () => leggi<Bozza>('bozza'),

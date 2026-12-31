@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { tiraDado } from '../caso';
 import { immagine } from '../dati/caselle';
 import { chiBeve, protetti, vicino } from '../motore/chiBeve';
+import { quantita } from '../motore/conto';
 import { casella, domanda, nome, pronta } from '../motore/motore';
 import type { Azione, Id, Stato } from '../motore/tipi';
 import { Dado } from './Dado';
@@ -42,7 +43,7 @@ export function Carta({ stato: s, vista, esegui }: { stato: Stato; vista: Vista;
   const aperto = correggi || selezione;
   // Finche' manca il risultato di una sfida non si sa chi beve.
   const incerto = vista.sfida || (carta !== null && !pronta(s) && ['dadoBevi', 'moneta', 'equilibrio', 'scegliChiBeve', 'morraCinese'].includes(e.tipo));
-  const sorsi = carta && 'sorsi' in e ? e.sorsi : f.tipo === 'sorsoCozza' || e.tipo === 'bodyShot' ? 1 : undefined;
+  const q = quantita(s), sorsi = typeof q === 'number' ? q : undefined;
   const amici = s.cozze.filter((x) => x.chi === io).map((x) => nome(s, x.bersaglio));
   const notaCozza = (id: Id) => (!f.bevono.includes(id) ? 'cozza' : undefined);
   const verificabili = carta?.daVerificare.filter((id) => !bevono.includes(id) && !f.esclusi.includes(id) && !s.astemi.includes(id)) ?? [];

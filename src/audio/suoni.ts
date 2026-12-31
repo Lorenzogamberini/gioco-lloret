@@ -35,7 +35,7 @@ export function suona(nome: Suono, n = 0) {
   const via = () => {
     if (muto || c.state !== 'running' || performance.now() - adesso > 300) return;
     const g = c.createGain(); g.connect(uscita!); attivi.add(g);
-    componi(c, g, nome, c.currentTime + 0.01, n);
+    try { componi(c, g, nome, c.currentTime + 0.01, n); } catch (e) { console.warn('suono non riuscito', e); }
     setTimeout(() => { g.disconnect(); attivi.delete(g); }, 3500);
   };
   if (c.state === 'running') via(); else void c.resume().then(via, () => {});

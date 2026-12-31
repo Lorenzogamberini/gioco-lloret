@@ -59,6 +59,20 @@ export type Fase =
   | Carta
   | { tipo: 'fine'; vincitore: Id };
 
+/** Bevute che non si misurano in sorsi. */
+export type Speciale = 'waterfall' | 'cocktail' | 'vodka' | 'bicchiere';
+
+/** Il conto della serata, per il recap. Chi non compare e' a zero. */
+export interface Conto {
+  sorsi: Partial<Record<Id, number>>;
+  /** fatti[a][b]: sorsi che `a` ha fatto bere a `b`. */
+  fatti: Record<Id, Partial<Record<Id, number>>>;
+  speciali: Record<Id, Partial<Record<Speciale, number>>>;
+  specialiFatti: Record<Id, Partial<Record<Speciale, number>>>;
+  /** Partita iniziata prima che esistesse il conto. */
+  parziale?: boolean;
+}
+
 /** Tutto cio' che cambia durante la partita (e che "Annulla" ripristina). */
 export interface Dinamico {
   /** Posti al tavolo in senso orario: il successivo e' a sinistra, il precedente a destra. */
@@ -69,6 +83,7 @@ export interface Dinamico {
   prigione: Id[];
   astemi: Id[];
   cozze: Cozza[];
+  conto: Conto;
   fase: Fase;
 }
 

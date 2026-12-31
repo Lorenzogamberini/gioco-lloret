@@ -3,7 +3,7 @@ import { stripTypeScriptTypes } from 'node:module';
 import { expect, test, type Page } from '@playwright/test';
 import { controllaLayout, dopo, riprendi, salvata, scenaFerma, situazione } from './aiuti';
 
-const foto = (page: Page, progetto: string, n: string) => page.screenshot({ path: `screenshot/fase4/${progetto}-${n}.png` });
+const foto = (page: Page, progetto: string, n: string) => page.screenshot({ path: `screenshot/logo-recap/${progetto}-${n}.png` });
 const digitale = { dado: 'digitale', dadi: 1 } as const;
 /** Conta le note davvero create dal gioco. */
 const contaNote = (page: Page) => page.addInitScript(() => {

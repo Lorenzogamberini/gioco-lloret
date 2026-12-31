@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { archivio, type Gruppo } from '../archivio';
-import { miniatura } from '../dati/caselle';
 import { nome } from '../motore/motore';
 import { Conferma } from './Conferma';
 import { useOffline } from './offline';
+import { Recap } from './Recap';
 
 const MESSAGGI = {
   scarico: 'Sto salvando il gioco sul telefono…',
@@ -16,14 +16,13 @@ export function Casa({ onRiprendi, onNuova, onGruppo }: { onRiprendi: () => void
   const [gruppi, setGruppi] = useState(archivio.gruppi);
   const [partita, setPartita] = useState(archivio.partita);
   const [chiedi, setChiedi] = useState<{ testo: string; si: string; fai: () => void } | null>(null);
+  const [recap, setRecap] = useState(false);
+  const finita = partita?.fase.tipo === 'fine' ? partita : null;
   const inCorso = partita && partita.fase.tipo !== 'fine' ? partita : null;
 
   return (
     <main className="casa">
-      <div className="ventaglio" aria-hidden="true">
-        {[22, 1, 38].map((n) => <img key={n} src={miniatura(n)} alt="" />)}
-      </div>
-      <h1>Gioco Lloret</h1>
+      <h1><img className="logo" src={`${import.meta.env.BASE_URL}logo.webp`} width="640" height="640" alt="Sei un Drago" /></h1>
       <div className="azioni">
         {inCorso && (
           <button className="bottone" onClick={onRiprendi}>
@@ -31,6 +30,7 @@ export function Casa({ onRiprendi, onNuova, onGruppo }: { onRiprendi: () => void
           </button>
         )}
         <button className={`bottone ${inCorso ? 'quieto' : ''}`} onClick={onNuova}>Nuova partita</button>
+        {finita && <button className="bottone quieto" onClick={() => setRecap(true)}>Recap ultima partita</button>}
         {gruppi.length > 0 && <h2>Gruppi salvati</h2>}
         {gruppi.map((g) => (
           <div className="gruppo" key={g.nome}>
@@ -51,6 +51,7 @@ export function Casa({ onRiprendi, onNuova, onGruppo }: { onRiprendi: () => void
         })}>Cancella i dati</button>
       </nav>
       <p className="avvertenza">Solo per maggiorenni. Ogni sfida si può saltare con acqua. Chi guida non beve.</p>
+      {recap && finita && <Recap stato={finita} onChiudi={() => setRecap(false)} />}
       {chiedi && <Conferma testo={chiedi.testo} si={chiedi.si} onSi={() => { chiedi.fai(); setChiedi(null); }} onNo={() => setChiedi(null)} />}
     </main>
   );

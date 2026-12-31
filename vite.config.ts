@@ -13,8 +13,8 @@ export default defineConfig({
       injectRegister: false,
       includeAssets: ['icone/*.png'],
       manifest: {
-        name: 'Gioco Lloret',
-        short_name: 'Lloret',
+        name: 'Sei un Drago',
+        short_name: 'Sei un Drago',
         description: 'Il gioco dell’oca alcolico, da giocare con un solo telefono.',
         lang: 'it',
         start_url: base,
@@ -26,7 +26,7 @@ export default defineConfig({
         icons: [
           { src: 'icone/icona-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icone/icona-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icone/icona-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icone/icona-maschera-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {
