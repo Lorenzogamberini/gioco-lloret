@@ -14,7 +14,7 @@ export function Tabellone3D({ stato, vista, coperta, leggera, onLenta }: { stato
   const lenta = useRef(onLenta); lenta.current = onLenta;
 
   const guarda = vista.viaggio || coperta ? null : zoom;
-  const situazione = { posizioni: vista.posizioni, turno: stato.turno, viaggio: vista.viaggio, passo: vista.passo, dadi: vista.viaggio ? vista.dadi : null, zoom: guarda, coperta };
+  const situazione = { posizioni: vista.posizioni, turno: stato.turno, viaggio: vista.viaggio && !vista.festa, festa: vista.festa, prigione: vista.prigione, passo: vista.passo, dadi: vista.viaggio ? vista.dadi : null, zoom: guarda, coperta };
   const ultima = useRef(situazione); ultima.current = situazione;
 
   useEffect(() => {

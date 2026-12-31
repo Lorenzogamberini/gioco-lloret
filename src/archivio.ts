@@ -26,6 +26,8 @@ export const archivio = {
   eliminaGruppo: (nome: string) => scrivi('gruppi', archivio.gruppi().filter((x) => x.nome !== nome)),
   veloce: () => leggi<boolean>('veloce') === true,
   salvaVeloce: (v: boolean) => scrivi('veloce', v),
+  muto: () => leggi<boolean>('muto') === true,
+  salvaMuto: (m: boolean) => scrivi('muto', m),
   grafica: () => leggi<'auto' | 'leggera' | 'completa'>('grafica') ?? 'auto',
   salvaGrafica: (g: 'auto' | 'leggera' | 'completa') => { togli('lento'); scrivi('grafica', g); },
   /** Vero se su questo telefono la grafica completa e' andata a scatti. */

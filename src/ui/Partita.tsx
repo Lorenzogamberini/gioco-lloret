@@ -5,9 +5,12 @@ import { nome } from '../motore/motore';
 import type { Stato } from '../motore/tipi';
 import { archivio } from '../archivio';
 import { leggera as eLeggera, type Grafica } from '../scena/qualita';
+import { cambiaMuto, eMuto } from '../audio/suoni';
 import { Carta } from './Carta';
 import { Cassetto } from './Cassetto';
+import { Coriandoli } from './Coriandoli';
 import { Nome } from './Nome';
+import { Pedina } from './Pedina';
 import { Tabellone3D } from './Tabellone3D';
 import { usaPartita, useSchermoAcceso } from './usaPartita';
 
@@ -15,6 +18,7 @@ export function Partita({ iniziale, onEsci, onRivincita }: { iniziale: Stato; on
   const p = usaPartita(iniziale);
   const { stato: s, vista, esegui } = p;
   const [cassetto, setCassetto] = useState(false);
+  const [muto, setMuto] = useState(eMuto);
   const [grafica, setGrafica] = useState<Grafica>(archivio.grafica);
   const [leggera, setLeggera] = useState(() => eLeggera(grafica));
   const cambiaGrafica = (g: Grafica) => { archivio.salvaGrafica(g); setGrafica(g); setLeggera(eLeggera(g)); };
@@ -25,24 +29,33 @@ export function Partita({ iniziale, onEsci, onRivincita }: { iniziale: Stato; on
   const inCarta = !vista.viaggio && (f.tipo === 'carta' || f.tipo === 'sorsoCozza');
   const minimo = s.opzioni.dadi, numeri = Array.from({ length: 6 * minimo - minimo + 1 }, (_, i) => minimo + i);
 
-  if (f.tipo === 'fine' && !vista.viaggio) return (
+  const finita = f.tipo === 'fine' && !vista.viaggio, campione = f.tipo === 'fine' ? s.giocatori.find((g) => g.id === f.vincitore) : undefined;
+  const vittoria = finita || vista.festa?.tipo === 'vittoria' || (inCarta && f.tipo === 'carta' && f.casella === 53);
+  const coriandoli = vittoria && <Coriandoli key="coriandoli" raffica={finita ? 2 : 1} leggera={leggera} />;
+
+  if (f.tipo === 'fine' && finita) return <>
     <main className="fine">
       <img src={immagine(53)} alt="" />
+      {campione && <span className="campione" style={{ background: campione.colore }}><Pedina id={campione.pedina} /></span>}
       <h1>{nome(s, f.vincitore)} è un drago!</h1>
       <p>Partita finita. Gli altri svuotano il bicchiere.</p>
       <button className="bottone" onClick={onRivincita}>Rivincita</button>
       <button className="bottone quieto" onClick={onEsci}>Torna all’inizio</button>
       <button className="testuale" onClick={() => esegui({ tipo: 'annulla' })}>Annulla l’ultimo tiro</button>
     </main>
-  );
+    {coriandoli}
+  </>;
 
-  return (
+  return <>
     <main className="partita">
       <Tabellone3D stato={s} vista={vista} coperta={inCarta} leggera={leggera} onLenta={onLenta} />
       <aside className="comandi">
         <div className="barra">
-          <button onClick={() => setCassetto(true)}>Turni{effetti > 0 && <b>{effetti} {effetti === 1 ? 'effetto' : 'effetti'}</b>}</button>
+          <button onClick={() => setCassetto(true)}>Turni{effetti > 0 && <b>{effetti}<span> {effetti === 1 ? 'effetto' : 'effetti'}</span></b>}</button>
           <button disabled={!s.storia.length || vista.viaggio} onClick={() => esegui({ tipo: 'annulla' })}>Annulla tiro</button>
+          <button className="suoni" aria-label={muto ? 'Riattiva i suoni' : 'Togli i suoni'} aria-pressed={muto} onClick={() => setMuto(cambiaMuto())}>
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.500z" fill="currentColor" />{muto ? <path d="M16 9.500l5 5m0-5l-5 5" /> : <path d="M15.500 9a4.200 4.200 0 0 1 0 6M18.300 6.500a8 8 0 0 1 0 11" />}</svg>
+          </button>
         </div>
         {!p.salvata && <p className="errore" role="alert">Il telefono non riesce a salvare la partita: non chiudere il gioco.</p>}
 
@@ -68,5 +81,6 @@ export function Partita({ iniziale, onEsci, onRivincita }: { iniziale: Stato; on
       {inCarta && <Carta key={`${s.storia.length}-${s.turno}-${f.tipo}`} stato={s} vista={vista} esegui={esegui} />}
       {cassetto && <Cassetto stato={s} esegui={esegui} veloce={p.veloce} cambiaVeloce={p.cambiaVeloce} grafica={grafica} cambiaGrafica={cambiaGrafica} leggera={leggera} onChiudi={() => setCassetto(false)} onEsci={onEsci} />}
     </main>
-  );
+    {coriandoli}
+  </>;
 }

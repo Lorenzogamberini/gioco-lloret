@@ -5,7 +5,8 @@ import { facciaInAlto, geometriaDado, posaLancio, preparaLancio, type Lancio } f
 import { FOV, daAngolo, vistaGenerale, type Vista } from './inquadratura';
 import { geometriaPedina } from './pedine';
 import { casellaIn, centro, posto } from './percorso';
-import { LANCIO, SCAMBIO } from './tempi';
+import { creaBrindisi, geometriaGabbia, type Brindisi } from './feste';
+import { BRINDISI, LANCIO, SCAMBIO } from './tempi';
 
 export interface Situazione {
   posizioni: Record<Id, number>;
@@ -14,6 +15,8 @@ export interface Situazione {
   /** Durata del saltello in corso. */
   passo: number;
   dadi: { valori: number[]; gira: boolean } | null;
+  festa: { tipo: 'brindisi' | 'prigione' | 'libera' | 'vittoria'; ids: Id[] } | null;
+  prigione: Id[];
   /** Casella guardata da vicino. */
   zoom: number | null;
   /** La carta copre tutto: inutile disegnare. */
@@ -22,6 +25,8 @@ export interface Situazione {
 export interface Riquadro { x: number; y: number; w: number; h: number }
 
 interface Pedina {
+  /** Gabbia: 0 in alto e invisibile, 1 a terra. */
+  gabbia: THREE.Mesh; chiusa: number;
   gruppo: THREE.Group; corpo: THREE.Mesh; etichetta: THREE.Sprite; rapporto: number; altezza: number;
   casella: number; meta: THREE.Vector3; scala: number;
   salto: { da: THREE.Vector3; t: number; durata: number; alto: number } | null;
@@ -56,6 +61,8 @@ export class Scena {
   private readonly dadi: THREE.Mesh[] = [];
   private readonly ombreDadi: THREE.Mesh[] = [];
   private lanci: { lancio: Lancio; t: number }[] = [];
+  private readonly brindisi: Brindisi;
+  private inizioFesta = 0;
   private readonly anello: THREE.Mesh;
   private readonly freccia: THREE.Mesh;
   private s: Situazione | null = null;
@@ -83,6 +90,7 @@ export class Scena {
     const modello = new Materia({ vertexColors: true, side: THREE.DoubleSide, ...(o.leggera ? {} : { roughness: 0.55 }) });
     const geoBase = new THREE.CylinderGeometry(0.5, 0.56, 0.16, 24).translate(0, 0.08, 0), geoOmbra = new THREE.CircleGeometry(0.72, 20).rotateX(-Math.PI / 2).translate(0, 0.006, 0);
     const matOmbra = new THREE.MeshBasicMaterial({ color: '#12081f', transparent: true, opacity: 0.42, depthWrite: false });
+    const geoGabbia = geometriaGabbia(), ferro = new Materia({ vertexColors: true });
     for (const g of giocatori) {
       const gruppo = new THREE.Group(), geo = geometriaPedina(g.pedina);
       geo.computeBoundingBox();
@@ -90,9 +98,10 @@ export class Scena {
       corpo.position.y = 0.16; corpo.rotation.y = -0.25;
       corpo.castShadow = base.castShadow = !o.leggera;
       const e = etichetta(g.nome, g.colore), altezza = geo.boundingBox!.max.y + 0.16;
-      gruppo.add(new THREE.Mesh(geoOmbra, matOmbra), base, corpo);
+      const gabbia = new THREE.Mesh(geoGabbia, ferro); gabbia.visible = false; gabbia.castShadow = !o.leggera;
+      gruppo.add(new THREE.Mesh(geoOmbra, matOmbra), base, corpo, gabbia);
       this.scena.add(gruppo, e.sprite);
-      this.pedine.set(g.id, { gruppo, corpo, etichetta: e.sprite, rapporto: e.rapporto, altezza, casella: 0, meta: new THREE.Vector3(), scala: 0.4, salto: null, livello: 0, affollata: false, fianco: 0 });
+      this.pedine.set(g.id, { gruppo, corpo, gabbia, chiusa: 0, etichetta: e.sprite, rapporto: e.rapporto, altezza, casella: 0, meta: new THREE.Vector3(), scala: 0.4, salto: null, livello: 0, affollata: false, fianco: 0 });
     }
 
     const oro = new THREE.MeshBasicMaterial({ color: '#5fffc8', transparent: true, opacity: 0.95, fog: false });
@@ -106,6 +115,8 @@ export class Scena {
       d.castShadow = !o.leggera; d.visible = ombra.visible = false;
       this.dadi.push(d); this.ombreDadi.push(ombra); this.scena.add(d, ombra);
     }
+    this.brindisi = creaBrindisi(new Materia({ vertexColors: true }));
+    this.scena.add(this.brindisi.gruppo);
     // Si parte bassi sulla spiaggia, con mare e tramonto, e si sale verso il tabellone.
     this.camera.position.set(3.5, 2.2, 15);
     this.raf = requestAnimationFrame(this.fotogramma);
@@ -125,6 +136,7 @@ export class Scena {
   aggiorna(s: Situazione) {
     const vecchia = this.s;
     this.s = s;
+    if (s.festa !== vecchia?.festa && s.festa?.tipo !== vecchia?.festa?.tipo) this.inizioFesta = performance.now();
     this.disponi(vecchia);
     if (s.dadi?.gira && !(vecchia?.dadi?.gira)) this.lancia(s.dadi.valori);
     if (!s.dadi) this.lanci = [];
@@ -142,7 +154,7 @@ export class Scena {
 
   private disponi(vecchia: Situazione | null) {
     const s = this.s!, perCasella = new Map<number, Id[]>();
-    const inViaggio = (id: Id) => s.viaggio && id === s.turno;
+    const inViaggio = (id: Id) => (s.viaggio && id === s.turno) || (s.festa?.tipo === 'vittoria' && s.festa.ids.includes(id));
     for (const g of this.giocatori) if (!inViaggio(g.id)) { const n = s.posizioni[g.id]; perCasella.set(n, [...(perCasella.get(n) ?? []), g.id]); }
     for (const g of this.giocatori) {
       const q = this.pedine.get(g.id)!, n = s.posizioni[g.id], c = centro(n), y = this.quota(n), da = q.casella;
@@ -152,7 +164,7 @@ export class Scena {
         q.meta.set(c.x + t.dx, y, c.z + t.dz); q.scala = t.d / 1.12; q.affollata = qui.length > 3; q.livello = q.affollata ? Math.floor(i / 4) % 3 : 0; q.fianco = qui.length > 8 ? [0, 1, 0, -1][i % 4] : 0;
       }
       q.casella = n;
-      if (!vecchia) { q.gruppo.position.copy(q.meta); q.gruppo.scale.setScalar(q.scala); }
+      if (!vecchia) { q.chiusa = s.prigione.includes(g.id) ? 1 : 0; q.gruppo.position.copy(q.meta); q.gruppo.scale.setScalar(q.scala); }
       else if (da !== n && s.viaggio) {
         const vicina = Math.abs(da - n) === 1;
         q.salto = { da: q.gruppo.position.clone(), t: 0, durata: (vicina ? s.passo * 0.9 : SCAMBIO * 0.85) / 1000, alto: vicina ? 0.55 : 2.4 };
@@ -169,6 +181,10 @@ export class Scena {
     const s = this.s, stretta = this.aspetto < 1;
     if (!s) return this.generale;
     if (s.dadi) return { mira: new THREE.Vector3(0, 0.6, 0.4), pos: daAngolo(new THREE.Vector3(0, 0.6, 0.4), stretta ? 13 : 9.5, RAD(60)).pos };
+    const f = s.festa, chi = f && this.pedine.get(f.ids[0]);
+    if (f?.tipo === 'brindisi') return daAngolo(new THREE.Vector3(0, 1.5, 0.6), stretta ? 9.5 : 7.5, RAD(15));
+    if (chi && f.tipo === 'vittoria') { const m = chi.meta; return daAngolo(new THREE.Vector3(m.x, 0.75, m.z), stretta ? 5.4 : 4.4, RAD(17), Math.sin((performance.now() - this.inizioFesta) / 1300) * 0.55); }
+    if (chi) { const m = chi.meta; return daAngolo(new THREE.Vector3(m.x, 0.45, m.z), stretta ? 4.6 : 3.6, RAD(34)); }
     if (s.viaggio) { const q = this.pedine.get(s.turno)!.gruppo.position; return daAngolo(new THREE.Vector3(q.x * 0.94, 0.45, q.z - (stretta ? 1 : 0.4)), stretta ? 7.6 : 5.4, RAD(36), q.x * 0.04); }
     if (s.zoom) { const c = centro(s.zoom), l = s.zoom === 53 ? 2 : 1; return daAngolo(new THREE.Vector3(c.x, 0.3, c.z), (stretta ? 2.6 / Math.max(0.6, this.aspetto) : 2.5) * l ** 0.8, RAD(56)); }
     return this.generale;
@@ -204,6 +220,9 @@ export class Scena {
       if (l.t < 1) attivo = true; else this.tela.dataset.dadi = this.lanci.map((_, k) => facciaInAlto(this.dadi[k].quaternion)).join();
     });
 
+    const festa = s.festa, tf = (performance.now() - this.inizioFesta) / 1000;
+    if (festa) attivo = true;
+    this.brindisi.muovi(festa?.tipo === 'brindisi' ? (tf * 1000) / BRINDISI : null);
     const alto = Math.asin(THREE.MathUtils.clamp((this.camera.position.y - this.mira.y) / this.camera.position.distanceTo(this.mira), 0, 1));
     const inclina = Math.max(0, alto - RAD(32)) * 0.95, su = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
     for (const [id, q] of this.pedine) {
@@ -221,24 +240,36 @@ export class Scena {
         const k = verso(9, dt), dist = g.position.distanceTo(q.meta);
         g.position.lerp(q.meta, k);
         // i dadi hanno bisogno di spazio: le pedine li' sotto si fanno piccole
-        const scansa = s.dadi !== null && Math.hypot(g.position.x, g.position.z - 0.6) < 2.6 ? 0.01 : q.scala;
+        const scansa = (s.dadi !== null || festa?.tipo === 'brindisi') && Math.hypot(g.position.x, g.position.z - 0.6) < 2.6 ? 0.01 : q.scala;
         g.scale.setScalar(THREE.MathUtils.lerp(g.scale.y, scansa, k));
         if (dist > 0.004 || Math.abs(g.scale.y - scansa) > 0.004) attivo = true;
       }
+      // chi beve saltella, chi vince salta e gira su se stesso
+      const esulta = festa && festa.ids.includes(id) && (festa.tipo === 'brindisi' || festa.tipo === 'vittoria');
+      if (esulta) g.position.y = q.meta.y + Math.abs(Math.sin(tf * 6)) * (festa.tipo === 'vittoria' ? 0.5 : 0.25);
+      q.corpo.rotation.y = esulta && festa.tipo === 'vittoria' ? tf * 5 - 0.25 : -0.25;
+      const dentro = s.prigione.includes(id);
+      if (dentro !== q.chiusa >= 1 || (q.chiusa > 0 && q.chiusa < 1)) { q.chiusa = THREE.MathUtils.clamp(q.chiusa + (dentro ? dt / 0.42 : -dt / 0.4), 0, 1); attivo = true; }
+      q.gabbia.visible = q.chiusa > 0;
+      if (q.gabbia.visible) {
+        // cade accelerando; quando il turno viene saltato la si scuote
+        q.gabbia.position.y = 0.17 + (1 - q.chiusa ** 2) * 6;
+        q.gabbia.rotation.z = festa?.tipo === 'libera' && festa.ids.includes(id) ? Math.sin(tf * 34) * 0.07 * Math.max(0, 1 - tf) : 0;
+      }
       // nomi: sempre quello di chi gioca, gli altri se c'e' posto o se si guarda da vicino
       const vicino = s.zoom === q.casella, e = q.etichetta, d = g.scale.y;
-      e.visible = d > 0.05 && !s.dadi && (suo || vicino || (!q.affollata && !s.viaggio && s.zoom === null));
+      e.visible = d > 0.05 && !s.dadi && (festa ? festa.tipo !== 'brindisi' && festa.ids.includes(id) : suo || vicino || (!q.affollata && !s.viaggio && s.zoom === null));
       const h = suo && !vicino ? (s.viaggio ? 0.3 : 0.4) : vicino ? Math.max(0.072, d * 0.36) : 0.25;
       e.scale.set(h * q.rapporto, h, 1);
       // il nome sta sopra la pedina sullo schermo, da qualunque altezza si guardi
       const bordo = Math.max(0, 4.25 - (h * q.rapporto) / 2);
-      e.position.set(s.viaggio || vicino ? g.position.x : THREE.MathUtils.clamp(g.position.x, -bordo, bordo), g.position.y + q.altezza * d, g.position.z); e.center.set(0.5, -0.12 - q.livello * 1.05);
+      e.position.set(s.viaggio || vicino ? g.position.x : THREE.MathUtils.clamp(g.position.x, -bordo, bordo), g.position.y + (q.chiusa > 0.9 ? Math.max(q.altezza, 1.95) : q.altezza) * d, g.position.z); e.center.set(0.5, -0.12 - q.livello * 1.05);
       if (vicino && q.fianco) { e.position.set(g.position.x + q.fianco * d * 0.62, g.position.y + q.altezza * d * 0.5, g.position.z); e.center.set(q.fianco > 0 ? 0 : 1, 0.5); }
       // viste dall'alto le pedine si inclinano verso chi guarda, cosi' si riconoscono
       q.corpo.rotation.x = -inclina; q.corpo.position.y = 0.16 + Math.sin(inclina) * 0.28;
       e.renderOrder = suo ? 20 : 10 + q.livello;
       if (suo) {
-        const mostra = !s.dadi;
+        const mostra = !s.dadi && !festa;
         this.anello.visible = mostra; this.freccia.visible = mostra && !s.viaggio && !vicino;
         this.anello.position.set(g.position.x, this.quota(q.casella) + 0.03, g.position.z);
         this.anello.scale.setScalar(d * (this.o.leggera ? 1.1 : 1.12 + Math.sin(ora * 4) * 0.08));
@@ -246,7 +277,7 @@ export class Scena {
       }
     }
 
-    const v = this.vista(), k = verso(s.viaggio && !s.dadi ? 7 : 3.2, dt);
+    const v = this.vista(), k = verso(s.viaggio && !s.dadi ? 7 : festa ? 5 : 3.2, dt);
     this.camera.position.lerp(v.pos, k); this.mira.lerp(v.mira, k); this.camera.lookAt(this.mira);
     if (this.camera.position.distanceTo(v.pos) > 0.01 || this.mira.distanceTo(v.mira) > 0.01) attivo = true;
     this.tela.dataset.ferma = attivo ? 'no' : 'si';

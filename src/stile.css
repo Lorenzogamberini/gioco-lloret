@@ -122,6 +122,8 @@ input[type=date] { -webkit-appearance: none; appearance: none; text-align: left;
 .barra { display: flex; gap: 10px; }
 .barra button { flex: 1; min-height: 46px; padding: 4px 10px; border: 0; border-radius: 13px; background: var(--notte-2); font-weight: 700; font-size: 17px; }
 .barra button:disabled { opacity: .4; }
+.barra .suoni { flex: none; width: 50px; padding: 0; display: grid; place-items: center; }
+.barra .suoni[aria-pressed=true] { color: #ffb199; }
 .barra b { margin-left: 8px; color: var(--menta); }
 .tocca { display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 32px; }
 .tocca small { font: 600 18px/1 'Figtree Variable', system-ui, sans-serif; }
@@ -229,7 +231,10 @@ input[type=date] { -webkit-appearance: none; appearance: none; text-align: left;
 
 /* fine */
 .fine { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; background: linear-gradient(#1d1140, #51246f 60%, #a83f5c); }
-.fine img { width: 100%; max-width: min(620px, 80dvh); border-radius: 18px; }
+.coriandoli { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 30; pointer-events: none; }
+.campione { display: block; width: 88px; height: 88px; padding: 6px; border-radius: 50%; border: 5px solid var(--sabbia); font: 50px/66px system-ui; animation: esulta 1.1s ease-in-out infinite alternate; }
+@keyframes esulta { from { transform: rotate(-7deg); } to { transform: translateY(-9px) rotate(7deg); } }
+.fine > img { width: 100%; max-width: min(620px, 80dvh); border-radius: 18px; }
 .fine h1 { font-size: clamp(38px, 11vw, 64px); overflow-wrap: anywhere; }
 .fine .bottone { width: min(100%, 360px); }
 
@@ -244,7 +249,9 @@ input[type=date] { -webkit-appearance: none; appearance: none; text-align: left;
   .carta > footer .bottone { min-height: 54px; }
   .carta > footer { padding-top: 8px; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
   .fine { display: grid; grid-template-columns: 1fr 1fr; justify-items: center; align-content: center; gap: 10px 20px; }
-  .fine img { grid-row: 1 / 6; align-self: center; }
+  .campione { width: 76px; height: 76px; }
+  .barra button { padding-inline: 4px; font-size: 16px; }
+  .fine > img { grid-row: 1 / 7; align-self: center; }
   .fine > :not(img) { grid-column: 2; }
   .fine h1 { font-size: 38px; }
 }
@@ -272,7 +279,7 @@ input[type=date] { -webkit-appearance: none; appearance: none; text-align: left;
   .partita::after { inset: 0 0 0 auto; width: 340px; height: auto; background: linear-gradient(90deg, #1d114000, #1d1140cc 30%, #1d1140); }
   .esito .dado i { width: 11px; height: 11px; }
 }
-@media (prefers-reduced-motion: reduce) { .dado.gira, .moneta.gira, .cassetto[open] { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .dado.gira, .moneta.gira, .cassetto[open], .campione { animation: none; } }
 
 .controllo { max-width: 1100px; margin: auto; }
 .controllo header { display: grid; gap: 8px; margin-bottom: 20px; }
@@ -291,3 +298,6 @@ dialog { border: 0; }
 .controllo dialog { padding: 12px; background: none; max-width: 100vw; max-height: 100dvh; text-align: center; }
 dialog::backdrop { background: #0b0520e6; }
 .controllo dialog img { display: block; max-width: 100%; max-height: calc(100dvh - 110px); margin: 0 auto 14px; }
+
+/* pulsanti stretti: degli effetti basta il numero */
+@media (max-width: 400px), (orientation: landscape) and (max-height: 520px) { .barra b span { display: none; } .barra b { min-width: 26px; display: inline-block; border-radius: 13px; background: var(--menta); color: var(--notte); line-height: 26px; } }

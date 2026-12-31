@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { controllaLayout, dopo, riprendi, salvata, scenaFerma, situazione, toccaCasella } from './aiuti';
 
-const foto = (page: Page, progetto: string, n: string) => page.screenshot({ path: `screenshot/fase3/${progetto}-${n}.png` });
+const foto = (page: Page, progetto: string, n: string) => page.screenshot({ path: `screenshot/fase4/${progetto}-${n}.png` });
 const digitale = { dado: 'digitale', dadi: 1 } as const;
 
 test('tabellone, casella da vicino, grafica leggera a mano', async ({ page }, info) => {

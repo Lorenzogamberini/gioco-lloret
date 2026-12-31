@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { archivio } from '../archivio';
 import { applica } from '../motore/motore';
-import { AVVISO, LANCIO, LETTURA_DADO, SCAMBIO, passo } from '../scena/tempi';
+import { suona, zittisci } from '../audio/suoni';
+import { chiBeve } from '../motore/chiBeve';
+import { nome } from '../motore/motore';
+import { AVVISO, BRINDISI, LANCIO, LIBERA, PRIGIONE, VITTORIA, LETTURA_DADO, SCAMBIO, passo } from '../scena/tempi';
 import type { Azione, Evento, Id, Stato } from '../motore/tipi';
+
+/** Un momento speciale recitato sul tabellone, dopo la carta o all'arrivo. */
+export interface Festa { tipo: 'brindisi' | 'prigione' | 'libera' | 'vittoria'; ids: Id[] }
 
 /** Cio' che si vede sul tabellone mentre gli eventi vengono riprodotti. */
 export interface Vista {
@@ -15,11 +21,14 @@ export interface Vista {
   sfida: boolean;
   dadi: { valori: number[]; gira: boolean } | null;
   avviso: string | null;
+  festa: Festa | null;
+  /** Chi ha la gabbia addosso. */
+  prigione: Id[];
   /** Passaggi dell'ultima mossa, riassunti sulla carta. */
   passaggi: string[];
 }
 
-const ferma = (s: Stato, passaggi: string[] = []): Vista => ({ posizioni: s.posizioni, viaggio: false, passo: 300, sfida: false, dadi: null, avviso: null, passaggi });
+const ferma = (s: Stato, passaggi: string[] = []): Vista => ({ posizioni: s.posizioni, viaggio: false, passo: 300, sfida: false, dadi: null, avviso: null, festa: null, prigione: s.prigione, passaggi });
 
 export function usaPartita(iniziale: Stato) {
   const [stato, setStato] = useState(iniziale);
@@ -33,14 +42,14 @@ export function usaPartita(iniziale: Stato) {
   const smontato = useRef(false);
   const ultimi = useRef<string[]>([]);
 
-  useEffect(() => { smontato.current = false; return () => { smontato.current = true; sveglia.current?.(); }; }, []);
+  useEffect(() => { smontato.current = false; return () => { smontato.current = true; sveglia.current?.(); zittisci(); }; }, []);
 
   const attendi = (ms: number) => salta.current || smontato.current ? Promise.resolve() : new Promise<void>((ok) => {
     const t = setTimeout(ok, ms);
     sveglia.current = () => { clearTimeout(t); ok(); };
   });
 
-  async function riproduci(prima: Stato, dopo: Stato, eventi: Evento[]) {
+  async function riproduci(prima: Stato, dopo: Stato, eventi: Evento[], azione: Azione) {
     // Dentro la stessa mossa (scelte, correzioni, sfide) il riepilogo dei passaggi resta visibile.
     const stessaMossa = prima.storia.length === dopo.storia.length && prima.turno === dopo.turno;
     const passaggi = [...(stessaMossa ? ultimi.current : []), ...eventi.flatMap((e) => (e.tipo === 'avviso' ? [e.testo] : []))];
@@ -49,26 +58,56 @@ export function usaPartita(iniziale: Stato) {
     // Col dado vero il numero si e' gia' visto sul tavolo: niente dado sullo schermo.
     const fisico = dopo.opzioni.dado === 'fisico';
     const sfida = !viaggio && eventi.some((e) => (e.tipo === 'dado' && !fisico) || e.tipo === 'moneta');
-    if (!viaggio && !sfida) { setVista(ferma(dopo, passaggi)); return; }
-    let v: Vista = { ...ferma(prima, passaggi), viaggio, sfida };
+    const bevono = azione.tipo === 'fatto' && (prima.fase.tipo === 'carta' || prima.fase.tipo === 'sorsoCozza') ? chiBeve(prima) : [];
+    const arrestati = azione.tipo === 'fatto' || azione.tipo === 'salta' ? dopo.prigione.filter((id) => !prima.prigione.includes(id)) : [];
+    const vince = eventi.find((e) => e.tipo === 'vittoria');
+    const recita = bevono.length > 0 || arrestati.length > 0 || eventi.some((e) => e.tipo === 'prigione');
+    const inCarta = dopo.fase.tipo === 'carta' && prima.fase.tipo !== 'carta';
+    if (salta.current) {
+      // Senza animazioni resta un solo suono, quello che conta.
+      if (vince) suona('vittoria'); else if (arrestati.length) suona('prigione'); else if (bevono.length) suona('brindisi'); else if (inCarta) suona('carta');
+    }
+    if (!viaggio && !sfida && !recita) { setVista(ferma(dopo, passaggi)); return; }
+    let v: Vista = { ...ferma(prima, passaggi), viaggio: viaggio || recita, sfida };
+    const suono = (...a: Parameters<typeof suona>) => { if (!salta.current && !smontato.current) suona(...a); };
     const mostra = (c: Partial<Vista>) => { if (!salta.current && !smontato.current) { v = { ...v, ...c }; setVista(v); } };
+    if (bevono.length) {
+      suono('brindisi');
+      mostra({ festa: { tipo: 'brindisi', ids: bevono }, avviso: bevono.length === 1 ? `Alla salute, ${nome(prima, bevono[0])}!` : 'Cin cin!' }); await attendi(BRINDISI);
+      mostra({ festa: null, avviso: null });
+    }
+    for (const id of arrestati) {
+      suono('prigione');
+      mostra({ festa: { tipo: 'prigione', ids: [id] }, prigione: [...v.prigione, id], avviso: `${nome(dopo, id)} finisce in prigione` }); await attendi(PRIGIONE);
+      mostra({ festa: null, avviso: null });
+    }
     for (const e of eventi) {
       if (salta.current) break;
       if (e.tipo === 'dado') {
         if (fisico) continue;
+        suono('dado');
         mostra({ dadi: { valori: e.valori, gira: true } }); await attendi(LANCIO);
         mostra({ dadi: { valori: e.valori, gira: false } }); await attendi(viaggio ? LETTURA_DADO : 0);
         mostra({ dadi: null });
-      } else if (e.tipo === 'moneta') { mostra({}); await attendi(LANCIO);
-      } else if (e.tipo === 'avviso') { mostra({ avviso: e.testo }); await attendi(AVVISO);
+      } else if (e.tipo === 'moneta') { mostra({}); suono('moneta'); await attendi(LANCIO);
+      } else if (e.tipo === 'avviso') { suono('avviso'); mostra({ avviso: e.testo }); await attendi(AVVISO);
       } else if (e.tipo === 'salto') {
         const ms = passo(e.percorso.length);
-        for (const n of e.percorso) { if (salta.current) break; mostra({ posizioni: { ...v.posizioni, [e.id]: n }, passo: ms }); await attendi(ms); }
+        for (const [i, n] of e.percorso.entries()) { if (salta.current) break; suono('passo', i); mostra({ posizioni: { ...v.posizioni, [e.id]: n }, passo: ms }); await attendi(ms); }
         mostra({ avviso: null }); await attendi(450);
       } else if (e.tipo === 'scambio') {
+        suono('scambio');
         mostra({ posizioni: { ...v.posizioni, [e.a]: e.casellaA, [e.b]: e.casellaB } }); await attendi(SCAMBIO + 200);
+      } else if (e.tipo === 'prigione') {
+        suono('libera');
+        mostra({ festa: { tipo: 'libera', ids: [e.id] }, avviso: `${nome(dopo, e.id)} è in prigione: turno saltato` }); await attendi(LIBERA);
+        mostra({ festa: null, avviso: null, prigione: v.prigione.filter((x) => x !== e.id) });
+      } else if (e.tipo === 'vittoria') {
+        suono('vittoria');
+        mostra({ festa: { tipo: 'vittoria', ids: [e.id] }, avviso: `${nome(dopo, e.id)} ha vinto!` }); await attendi(VITTORIA);
       }
     }
+    if (inCarta && !vince) suono('carta');
     if (!smontato.current) setVista(ferma(dopo, passaggi));
   }
 
@@ -82,7 +121,7 @@ export function usaPartita(iniziale: Stato) {
     occupato.current = true;
     salta.current = archivio.veloce();
     // Prima la vista, poi lo stato: cosi' la carta non compare finche' la pedina viaggia.
-    const fine = riproduci(prima, dopo, eventi);
+    const fine = riproduci(prima, dopo, eventi, azione);
     setStato(dopo);
     await fine;
     occupato.current = false;
@@ -90,7 +129,7 @@ export function usaPartita(iniziale: Stato) {
 
   return {
     stato, vista, esegui, salvata, veloce,
-    saltaAnimazione: () => { salta.current = true; sveglia.current?.(); },
+    saltaAnimazione: () => { salta.current = true; zittisci(); sveglia.current?.(); },
     cambiaVeloce: () => { archivio.salvaVeloce(!veloce); setVeloce(!veloce); },
   };
 }

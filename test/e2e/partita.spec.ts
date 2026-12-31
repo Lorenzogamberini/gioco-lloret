@@ -3,7 +3,7 @@ import type { Stato } from '../../src/motore/tipi';
 import { controllaLayout, dopo, riprendi, salvata, situazione } from './aiuti';
 
 test('configurazione: nomi, profilo, coppie, minorenni, gruppo, partita', async ({ page }, info) => {
-  const foto = (n: string) => page.screenshot({ path: `screenshot/fase3/${info.project.name}-${n}.png` });
+  const foto = (n: string) => page.screenshot({ path: `screenshot/fase4/${info.project.name}-${n}.png` });
   await page.goto('');
   await controllaLayout(page);
   await foto('01-inizio');
@@ -65,11 +65,11 @@ test('configurazione: nomi, profilo, coppie, minorenni, gruppo, partita', async 
 test('catena 49 → 39 → 41 con animazioni e avvisi, poi annulla', async ({ page }, info) => {
   await riprendi(page, situazione(6, [43, 10, 22, 5, 30, 51]), false);
   await controllaLayout(page);
-  await page.screenshot({ path: `screenshot/fase3/${info.project.name}-06-turno-dado-vero.png` });
+  await page.screenshot({ path: `screenshot/fase4/${info.project.name}-06-turno-dado-vero.png` });
   await page.getByRole('button', { name: '6', exact: true }).click();
   await expect(page.getByText('49: vai alla 39')).toBeVisible();
   await expect(page.getByRole('dialog')).toBeHidden();
-  await page.screenshot({ path: `screenshot/fase3/${info.project.name}-07-catena.png` });
+  await page.screenshot({ path: `screenshot/fase4/${info.project.name}-07-catena.png` });
   await expect(page.getByText('39: avanza alla 41')).toBeVisible({ timeout: 8000 });
   await expect(page.getByRole('dialog')).toContainText('Belen', { timeout: 8000 });
   await expect(page.getByRole('dialog')).toContainText('49: vai alla 39');
@@ -105,18 +105,18 @@ for (const [nome, crea, testo] of carte) test(`carta ${nome}`, async ({ page }, 
   // Chi beve (o la prima scelta da fare) si vede senza scorrere.
   await page.locator('.figura').evaluate((i: HTMLImageElement) => i.decode());
   await expect(page.locator('.bevono li, .persone button, .numeri button, .tiri li').first()).toBeInViewport({ ratio: 0.6 });
-  await page.screenshot({ path: `screenshot/fase3/${info.project.name}-${nome}.png` });
+  await page.screenshot({ path: `screenshot/fase4/${info.project.name}-${nome}.png` });
 });
 
 test('20 pedine sulla stessa casella, 2 dadi veri, cassetto', async ({ page }, info) => {
   await riprendi(page, situazione(20, Array(20).fill(24), { dado: 'fisico', dadi: 2 }, effetti));
   await controllaLayout(page);
   await expect(page.getByRole('button', { name: '12', exact: true })).toBeInViewport({ ratio: 1 });
-  await page.screenshot({ path: `screenshot/fase3/${info.project.name}-20-venti-pedine.png` });
+  await page.screenshot({ path: `screenshot/fase4/${info.project.name}-20-venti-pedine.png` });
   await page.getByRole('button', { name: /^Turni/ }).click();
   await page.locator('.cassetto').evaluate((d) => Promise.all(d.getAnimations().map((a) => a.finished)));
   await controllaLayout(page);
-  await page.screenshot({ path: `screenshot/fase3/${info.project.name}-21-cassetto.png` });
+  await page.screenshot({ path: `screenshot/fase4/${info.project.name}-21-cassetto.png` });
   await page.getByRole('button', { name: /Togli: .*prigione/ }).click();
   expect((await salvata(page)).prigione).toEqual([]);
   await page.getByRole('button', { name: 'Chiudi' }).click();
@@ -127,7 +127,7 @@ test('correzione a mano e parità nella 22', async ({ page }, info) => {
   await page.getByRole('button', { name: '1', exact: true }).click();
   await expect(page.getByText('Con chi si scambia Marco?')).toBeVisible();
   await controllaLayout(page);
-  await page.screenshot({ path: `screenshot/fase3/${info.project.name}-22-parita.png` });
+  await page.screenshot({ path: `screenshot/fase4/${info.project.name}-22-parita.png` });
   await page.getByRole('button', { name: 'Lorenza' }).click();
   await expect(page.getByRole('dialog')).toContainText('Cambio giro');
   await page.getByRole('button', { name: 'Correggi chi beve' }).click();
@@ -167,7 +167,7 @@ for (const [n, dado, dadi] of [[20, 'digitale', 1], [2, 'fisico', 2]] as const) 
   expect(errori).toEqual([]);
   await expect(page.getByRole('heading', { name: /è un drago/ })).toBeVisible();
   await controllaLayout(page);
-  await page.screenshot({ path: `screenshot/fase3/${info.project.name}-30-fine-${n}.png` });
+  await page.screenshot({ path: `screenshot/fase4/${info.project.name}-30-fine-${n}.png` });
   await page.getByRole('button', { name: 'Annulla l’ultimo tiro' }).click();
   await expect(page.getByRole('heading', { name: /Tocca a/ })).toBeVisible();
 });
