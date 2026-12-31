@@ -1,0 +1,10 @@
+node_modules
+dist
+.strumenti
+*.pdf
+.DS_Store
+*.local
+test-results
+playwright-report
+screenshot
+gruppi*.json
