@@ -39,7 +39,11 @@ function esegui(s: Stato, a: Azione, ev: Evento[]): boolean {
     case 'togliEffetto': {
       if (a.effetto === 'prigione') s.prigione = s.prigione.filter((x) => x !== a.id);
       if (a.effetto === 'astemio') s.astemi = s.astemi.filter((x) => x !== a.id);
-      if (a.effetto === 'cozza') s.cozze = s.cozze.filter((x) => x.chi !== a.id);
+      if (a.effetto === 'cozza') {
+        s.cozze = s.cozze.filter((x) => x.chi !== a.id);
+        // tolta proprio mentre le toccava il sorso: si passa direttamente al tiro
+        if (f.tipo === 'sorsoCozza' && a.id === s.turno) s.fase = { tipo: 'tiro', saltati: f.saltati };
+      }
       return true;
     }
     case 'tira': {

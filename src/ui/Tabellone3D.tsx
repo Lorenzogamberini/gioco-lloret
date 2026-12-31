@@ -11,6 +11,8 @@ export function Tabellone3D({ stato, vista, coperta, leggera, onLenta }: { stato
   const [zoom, setZoom] = useState<number | null>(null);
   const [rotto, setRotto] = useState(false);
   const [vita, setVita] = useState(0);
+  /** Quando si e' perso il 3D di recente: solo se succede di continuo si passa al 2D. */
+  const perdite = useRef<number[]>([]);
   const lenta = useRef(onLenta); lenta.current = onLenta;
 
   const guarda = vista.viaggio || coperta ? null : zoom;
@@ -23,7 +25,16 @@ export function Tabellone3D({ stato, vista, coperta, leggera, onLenta }: { stato
   useEffect(() => {
     let vivo = true, osserva: ResizeObserver | undefined;
     const c = tela.current!, s = spazio.current!;
-    const persa = (e: Event) => { e.preventDefault(); if (vivo) setVita((v) => v + 1); };
+    const riparti = () => { if (vivo) setVita((v) => v + 1); };
+    // I telefoni chiudono il 3D anche solo bloccando lo schermo: si riparte quando si torna a guardare.
+    const persa = (e: Event) => {
+      e.preventDefault();
+      if (!vivo) return;
+      const ora = Date.now(); perdite.current = [...perdite.current.filter((t) => ora - t < 30_000), ora];
+      if (perdite.current.length > 3) setRotto(true);
+      else if (document.hidden) document.addEventListener('visibilitychange', riparti, { once: true });
+      else riparti();
+    };
     import('../scena/scena').then(({ Scena }) => {
       if (!vivo) return;
       const x = new Scena(c, stato.giocatori, {
@@ -35,13 +46,13 @@ export function Tabellone3D({ stato, vista, coperta, leggera, onLenta }: { stato
       x.aggiorna(ultima.current);
       c.addEventListener('webglcontextlost', persa);
     }).catch((e: unknown) => { console.warn('3D non disponibile', e); if (vivo) rompi(); });
-    return () => { vivo = false; c.removeEventListener('webglcontextlost', persa); osserva?.disconnect(); scena.current?.distruggi(); scena.current = null; };
+    return () => { vivo = false; document.removeEventListener('visibilitychange', riparti); c.removeEventListener('webglcontextlost', persa); osserva?.disconnect(); scena.current?.distruggi(); scena.current = null; };
   }, [leggera, vita, stato.giocatori]);
 
   useEffect(() => { try { scena.current?.aggiorna(ultima.current); } catch (e) { console.warn('scena 3D interrotta', e); rompi(); } });
   useEffect(() => { if (vista.viaggio) setZoom(null); }, [vista.viaggio]);
 
-  if (rotto || vita > 3) return <div className="campo"><Tabellone giocatori={stato.giocatori} posizioni={vista.posizioni} turno={stato.turno} /></div>;
+  if (rotto) return <div className="campo"><Tabellone giocatori={stato.giocatori} posizioni={vista.posizioni} turno={stato.turno} /></div>;
   const c = guarda ? CASELLE[guarda - 1] : null;
   return <>
     {/* una tela nuova a ogni ripartenza: il contesto grafico di quella vecchia non e' riutilizzabile */}

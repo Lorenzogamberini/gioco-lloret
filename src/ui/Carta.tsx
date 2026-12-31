@@ -5,6 +5,7 @@ import { chiBeve, protetti, vicino } from '../motore/chiBeve';
 import { quantita } from '../motore/conto';
 import { casella, domanda, nome, pronta } from '../motore/motore';
 import type { Azione, Id, Stato } from '../motore/tipi';
+import { Cauto } from './Cauto';
 import { Dado } from './Dado';
 import { Lancio } from './Lancio';
 import { Nome } from './Nome';
@@ -111,8 +112,8 @@ export function Carta({ stato: s, vista, esegui }: { stato: Stato; vista: Vista;
         </div>
       </div>
       <footer>
-        <button className="bottone quieto" onClick={() => esegui({ tipo: 'salta' })}>Salta / acqua</button>
-        <button className="bottone" disabled={!pronta(s) || vista.sfida} onClick={() => esegui({ tipo: 'fatto' })}>{carta?.iniziale ? 'Cin cin!' : 'Fatto'}</button>
+        <Cauto className="bottone quieto" onClick={() => esegui({ tipo: 'salta' })}>Salta / acqua</Cauto>
+        <Cauto className="bottone" disabled={!pronta(s) || vista.sfida} onClick={() => esegui({ tipo: 'fatto' })}>{carta?.iniziale ? 'Cin cin!' : 'Fatto'}</Cauto>
       </footer>
     </section>
   );

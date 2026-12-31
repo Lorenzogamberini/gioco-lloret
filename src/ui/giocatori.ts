@@ -51,6 +51,7 @@ export function problema(lista: Giocatore[]): string | null {
     const n = nomeDi(g, i).toLocaleLowerCase('it');
     if (visti.has(n)) return `Ci sono due «${nomeDi(g, i)}»: cambia un nome`;
     visti.add(n);
+    if (g.profilo.nascita && g.profilo.nascita < '1920') return `Controlla la data di nascita di ${nomeDi(g, i)}`;
     if (g.profilo.nascita && g.profilo.nascita > limiteMaggiorenni()) return `${nomeDi(g, i)} è minorenne: non può giocare`;
   }
   return null;

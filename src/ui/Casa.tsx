@@ -7,6 +7,7 @@ import { Recap } from './Recap';
 
 const MESSAGGI = {
   scarico: 'Sto salvando il gioco sul telefono…',
+  'senza rete': 'Serve internet per finire di salvare il gioco',
   pronto: 'Pronto: funziona anche senza internet',
   'non disponibile': 'Modalità offline non disponibile qui',
 };

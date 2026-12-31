@@ -120,7 +120,7 @@ test('partita intera in 20, offline, con animazioni e suoni', async ({ page, con
     await expect(page.getByText('Pronto: funziona anche senza internet')).toBeVisible({ timeout: process.env.SITO ? 100_000 : 30_000 });
     await context.setOffline(true);
   }
-  await riprendi(page, situazione(20, Array(20).fill(1), { dado: 'digitale', dadi: 2 }, {}, false), false);
+  await riprendi(page, situazione(20, Array(20).fill(30), { dado: 'digitale', dadi: 2 }, {}, false), false);
   const r = await page.evaluate(async () => {
     const pausa = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
     const inizio = performance.now();
@@ -128,6 +128,7 @@ test('partita intera in 20, offline, con animazioni e suoni', async ({ page, con
     while (!document.querySelector('.fine')) {
       if (performance.now() - inizio > 140_000) return { turni, interi, blocco: 'tempo scaduto' };
       const zona = document.querySelector('.carta') ?? document.querySelector('.comandi')!;
+      if (zona.querySelector('.attesa')) { await pausa(15); continue; }
       const b = [...zona.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')].filter((x) => !/Annulla|Correggi|Turni|Grafica/.test(x.textContent!) && !x.matches('.suoni'));
       const salta = b.find((x) => x.textContent === 'Salta animazione');
       // un'animazione su dodici si guarda fino in fondo

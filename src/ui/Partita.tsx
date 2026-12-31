@@ -7,6 +7,7 @@ import { archivio } from '../archivio';
 import { leggera as eLeggera, type Grafica } from '../scena/qualita';
 import { cambiaMuto, eMuto } from '../audio/suoni';
 import { Carta } from './Carta';
+import { Cauto } from './Cauto';
 import { Cassetto } from './Cassetto';
 import { Coriandoli } from './Coriandoli';
 import { Nome } from './Nome';
@@ -41,10 +42,10 @@ export function Partita({ iniziale, onEsci, onRivincita }: { iniziale: Stato; on
       {campione && <span className="campione" style={{ background: campione.colore }}><Pedina id={campione.pedina} /></span>}
       <h1>{nome(s, f.vincitore)} è un drago!</h1>
       <p>Partita finita. Gli altri svuotano il bicchiere.</p>
-      <button className="bottone" onClick={() => setRecap(true)}>Recap bevute</button>
-      <button className="bottone quieto" onClick={onRivincita}>Rivincita</button>
-      <button className="bottone quieto" onClick={onEsci}>Torna all’inizio</button>
-      <button className="testuale" onClick={() => esegui({ tipo: 'annulla' })}>Annulla l’ultimo tiro</button>
+      <Cauto className="bottone" onClick={() => setRecap(true)}>Recap bevute</Cauto>
+      <Cauto className="bottone quieto" onClick={onRivincita}>Rivincita</Cauto>
+      <Cauto className="bottone quieto" onClick={onEsci}>Torna all’inizio</Cauto>
+      <Cauto className="testuale" onClick={() => esegui({ tipo: 'annulla' })}>Annulla l’ultimo tiro</Cauto>
     </main>
     {coriandoli}
     {recap && <Recap stato={s} onChiudi={() => setRecap(false)} />}
@@ -66,20 +67,20 @@ export function Partita({ iniziale, onEsci, onRivincita }: { iniziale: Stato; on
         {vista.viaggio ? <div className="viaggio" aria-live="polite">
           {vista.avviso ? <strong className="avviso">{vista.avviso}</strong> : vista.dadi && !vista.dadi.gira
             ? <strong className="avviso numero">{vista.dadi.valori.join(' + ')}{vista.dadi.valori.length > 1 && ` = ${vista.dadi.valori.reduce((a, b) => a + b)}`}</strong> : null}
-          <button className="bottone quieto" onClick={p.saltaAnimazione}>Salta animazione</button>
+          <Cauto className="bottone quieto" onClick={p.saltaAnimazione}>Salta animazione</Cauto>
         </div> : f.tipo === 'tiro' ? <>
           {f.saltati.length > 0 && <p className="saltati">In prigione, turno saltato: {f.saltati.map((id) => nome(s, id)).join(', ')}</p>}
           <h1 className="tocca"><small>Tocca a</small><Nome stato={s} id={s.turno} /></h1>
           {s.opzioni.dado === 'digitale'
-            ? <button className="bottone tira" onClick={() => esegui({ tipo: 'tira', valori: Array.from({ length: s.opzioni.dadi }, () => tiraDado()) })}>{s.opzioni.dadi === 1 ? 'Tira il dado' : 'Tira i dadi'}</button>
-            : <div className={`numeri ${minimo === 2 ? 'due' : ''}`} role="group" aria-label="Numero uscito">{numeri.map((v) => <button key={v} onClick={() => esegui({ tipo: 'tira', valori: minimo === 1 ? [v] : [Math.ceil(v / 2), Math.floor(v / 2)] })}>{v}</button>)}</div>}
+            ? <Cauto className="bottone tira" onClick={() => esegui({ tipo: 'tira', valori: Array.from({ length: s.opzioni.dadi }, () => tiraDado()) })}>{s.opzioni.dadi === 1 ? 'Tira il dado' : 'Tira i dadi'}</Cauto>
+            : <div className={`numeri ${minimo === 2 ? 'due' : ''}`} role="group" aria-label="Numero uscito">{numeri.map((v) => <Cauto key={v} onClick={() => esegui({ tipo: 'tira', valori: minimo === 1 ? [v] : [Math.ceil(v / 2), Math.floor(v / 2)] })}>{v}</Cauto>)}</div>}
         </> : f.tipo === 'scegliScambio' ? <fieldset className="persone">
           <legend>{f.casella}: sono pari. Con chi si scambia {nome(s, s.turno)}?</legend>
-          {f.candidati.map((id) => <button key={id} onClick={() => esegui({ tipo: 'scegli', id })}><Nome stato={s} id={id} /></button>)}
+          {f.candidati.map((id) => <Cauto key={id} onClick={() => esegui({ tipo: 'scegli', id })}><Nome stato={s} id={id} /></Cauto>)}
         </fieldset> : f.tipo === 'fermo' && <div className="viaggio">
           {vista.passaggi.length > 0 && <ul className="passaggi">{vista.passaggi.map((t, i) => <li key={i}>{t}</li>)}</ul>}
           <strong className="avviso">{nome(s, s.turno)} si ferma alla {f.casella}: già attivata, nessuna sfida</strong>
-          <button className="bottone" onClick={() => esegui({ tipo: 'fatto' })}>Avanti</button>
+          <Cauto className="bottone" onClick={() => esegui({ tipo: 'fatto' })}>Avanti</Cauto>
         </div>}
       </aside>
       {inCarta && <Carta key={`${s.storia.length}-${s.turno}-${f.tipo}`} stato={s} vista={vista} esegui={esegui} />}

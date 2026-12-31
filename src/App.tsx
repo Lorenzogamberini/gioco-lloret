@@ -7,12 +7,19 @@ import { Conferma } from './ui/Conferma';
 import { Configura } from './ui/Configura';
 import { Controllo } from './ui/Controllo';
 import { Partita } from './ui/Partita';
+import { schermoDaRitrovare, segnaSchermo } from './ui/offline';
 
 type Schermo = { tipo: 'casa' } | { tipo: 'configura'; bozza: Bozza | null } | { tipo: 'partita'; stato: Stato };
 
+/** Dopo un aggiornamento automatico si torna dov'eravamo. */
+function iniziale(): Schermo {
+  const dove = schermoDaRitrovare(), stato = dove === 'partita' ? archivio.partita() : null;
+  return stato ? { tipo: 'partita', stato } : dove === 'configura' ? { tipo: 'configura', bozza: archivio.bozza() } : { tipo: 'casa' };
+}
+
 export function App() {
   const [rotta, setRotta] = useState(location.hash);
-  const [schermo, setSchermo] = useState<Schermo>({ tipo: 'casa' });
+  const [schermo, setSchermo] = useState<Schermo>(iniziale);
   const [daIniziare, setDaIniziare] = useState<Bozza | null>(null);
   useEffect(() => {
     const aggiorna = () => { setRotta(location.hash); scrollTo(0, 0); };
@@ -20,6 +27,17 @@ export function App() {
     return () => removeEventListener('hashchange', aggiorna);
   }, []);
   useEffect(() => { scrollTo(0, 0); }, [schermo]);
+  // Il tasto (o gesto) indietro del telefono riporta all'inizio invece di chiudere il gioco.
+  useEffect(() => {
+    segnaSchermo(schermo.tipo);
+    if (schermo.tipo !== 'casa' && !history.state?.dentro) history.pushState({ dentro: true }, '');
+    else if (schermo.tipo === 'casa' && history.state?.dentro) history.replaceState(null, '');
+  }, [schermo.tipo]);
+  useEffect(() => {
+    const indietro = () => { if (!history.state?.dentro) { setDaIniziare(null); setSchermo((s) => (s.tipo === 'casa' ? s : { tipo: 'casa' })); } };
+    addEventListener('popstate', indietro);
+    return () => removeEventListener('popstate', indietro);
+  }, []);
 
   const avvia = (b: Bozza) => {
     const stato = nuovaPartita(b.giocatori, b.opzioni);

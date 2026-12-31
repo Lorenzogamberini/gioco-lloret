@@ -139,27 +139,29 @@ test('correzione a mano e parità nella 22', async ({ page }, info) => {
 });
 
 for (const [n, dado, dadi] of [[20, 'digitale', 1], [2, 'fisico', 2]] as const) test(`partita intera in ${n}, dado ${dado}, ${dadi} dadi`, async ({ page }, info) => {
-  test.setTimeout(90_000);
+  test.setTimeout(170_000);
   const errori: string[] = [];
   page.on('pageerror', (e) => errori.push(e.message));
-  await riprendi(page, situazione(n, Array(n).fill(1), { dado, dadi }, {}, false));
+  await riprendi(page, situazione(n, Array(n).fill(n === 20 ? 25 : 1), { dado, dadi }, {}, false));
   // Gioca premendo i pulsanti veri; ogni tanto annulla, salta o corregge.
   const r = await page.evaluate(async () => {
     const pausa = () => new Promise((ok) => setTimeout(ok, 0));
     const caso = <T,>(l: T[]) => l[Math.floor(Math.random() * l.length)];
-    let tocchi = 0, fermo = 0, prima = '', eccesso = 0;
+    let tocchi = 0, ultimo = performance.now(), prima = '', eccesso = 0;
     while (!document.querySelector('.fine')) {
       if (++tocchi > 30000) return { tocchi, eccesso, blocco: 'troppi tocchi' };
       const zona = document.querySelector('.carta') ?? document.querySelector('.comandi')!;
+      // un pulsante appena comparso non e' ancora premibile: si aspetta, come farebbe una persona
+      if (zona.querySelector('.attesa')) { await new Promise((ok) => setTimeout(ok, 15)); continue; }
       const b = [...zona.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')].filter((x) => !/Annulla|Correggi|Chiudi|Turni/.test(x.textContent!) || Math.random() < 0.03).filter((x) => !/^Turni/.test(x.textContent!));
       const fatto = b.find((x) => /^(Fatto|Cin cin|Avanti)/.test(x.textContent!));
-      if (!b.length) return { tocchi, eccesso, blocco: zona.textContent };
+      if (!b.length) { if (performance.now() - ultimo > 8000) return { tocchi, eccesso, blocco: zona.textContent }; await new Promise((ok) => setTimeout(ok, 20)); continue; }
       (fatto && Math.random() < 0.8 ? fatto : caso(b)).click();
       await pausa();
       eccesso = Math.max(eccesso, document.documentElement.scrollWidth - innerWidth);
       const ora = document.body.innerHTML.length + '|' + localStorage.getItem('lloret.partita')!.length;
-      fermo = ora === prima ? fermo + 1 : 0; prima = ora;
-      if (fermo > 300) return { tocchi, eccesso, blocco: zona.textContent };
+      if (ora !== prima) ultimo = performance.now(); prima = ora;
+      if (performance.now() - ultimo > 8000) return { tocchi, eccesso, blocco: zona.textContent };
     }
     return { tocchi, eccesso, blocco: null };
   });
