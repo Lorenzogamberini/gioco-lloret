@@ -4,11 +4,11 @@ import { applica } from '../motore/motore';
 import { suona, zittisci } from '../audio/suoni';
 import { chiBeve } from '../motore/chiBeve';
 import { nome } from '../motore/motore';
-import { AVVISO, BRINDISI, LANCIO, LIBERA, PRIGIONE, VITTORIA, LETTURA_DADO, SCAMBIO, passo } from '../scena/tempi';
+import { ASTEMIO, AVVISO, BRINDISI, CAMBIO, COZZA, LANCIO, LIBERA, PRIGIONE, VITTORIA, LETTURA_DADO, SCAMBIO, passo } from '../scena/tempi';
 import type { Azione, Evento, Id, Stato } from '../motore/tipi';
 
 /** Un momento speciale recitato sul tabellone, dopo la carta o all'arrivo. */
-export interface Festa { tipo: 'brindisi' | 'prigione' | 'libera' | 'vittoria'; ids: Id[] }
+export interface Festa { tipo: 'brindisi' | 'prigione' | 'libera' | 'vittoria' | 'cozza' | 'astemio' | 'cambio'; ids: Id[]; /** Cambio giro: il nuovo verso e' orario. */ orario?: boolean }
 
 /** Cio' che si vede sul tabellone mentre gli eventi vengono riprodotti. */
 export interface Vista {
@@ -24,11 +24,13 @@ export interface Vista {
   festa: Festa | null;
   /** Chi ha la gabbia addosso. */
   prigione: Id[];
+  /** Chi e' cozza e chi e' astemio, per i segni sulle pedine. */
+  cozze: Id[]; astemi: Id[];
   /** Passaggi dell'ultima mossa, riassunti sulla carta. */
   passaggi: string[];
 }
 
-const ferma = (s: Stato, passaggi: string[] = []): Vista => ({ posizioni: s.posizioni, viaggio: false, passo: 300, sfida: false, dadi: null, avviso: null, festa: null, prigione: s.prigione, passaggi });
+const ferma = (s: Stato, passaggi: string[] = []): Vista => ({ posizioni: s.posizioni, viaggio: false, passo: 300, sfida: false, dadi: null, avviso: null, festa: null, prigione: s.prigione, cozze: s.cozze.map((c) => c.chi), astemi: s.astemi, passaggi });
 
 export function usaPartita(iniziale: Stato) {
   const [stato, setStato] = useState(iniziale);
@@ -60,12 +62,17 @@ export function usaPartita(iniziale: Stato) {
     const sfida = !viaggio && eventi.some((e) => (e.tipo === 'dado' && !fisico) || e.tipo === 'moneta');
     const bevono = azione.tipo === 'fatto' && (prima.fase.tipo === 'carta' || prima.fase.tipo === 'sorsoCozza') ? chiBeve(prima) : [];
     const arrestati = azione.tipo === 'fatto' || azione.tipo === 'salta' ? dopo.prigione.filter((id) => !prima.prigione.includes(id)) : [];
+    // Le tre novita' si leggono dal confronto fra prima e dopo, mai da "Annulla".
+    const chiusa = (azione.tipo === 'fatto' || azione.tipo === 'salta') && prima.fase.tipo === 'carta', io = prima.turno;
+    const nuovaCozza = chiusa ? dopo.cozze.find((c) => c.chi === io && !prima.cozze.includes(c) && !prima.cozze.some((x) => x.chi === io && x.bersaglio === c.bersaglio && x.fatti <= c.fatti)) : undefined;
+    const nuovoAstemio = chiusa && dopo.astemi.includes(io) && !prima.astemi.includes(io), giraVerso = chiusa && dopo.verso !== prima.verso;
+    const novita = nuovaCozza ? 'cozza' : nuovoAstemio ? 'astemio' : giraVerso ? 'cambio' : null;
     const vince = eventi.find((e) => e.tipo === 'vittoria');
-    const recita = bevono.length > 0 || arrestati.length > 0 || eventi.some((e) => e.tipo === 'prigione');
+    const recita = bevono.length > 0 || arrestati.length > 0 || novita !== null || eventi.some((e) => e.tipo === 'prigione');
     const inCarta = dopo.fase.tipo === 'carta' && prima.fase.tipo !== 'carta';
     if (salta.current) {
       // Senza animazioni resta un solo suono, quello che conta.
-      if (vince) suona('vittoria'); else if (arrestati.length) suona('prigione'); else if (bevono.length) suona('brindisi'); else if (inCarta) suona('carta');
+      if (vince) suona('vittoria'); else if (arrestati.length) suona('prigione'); else if (bevono.length) suona('brindisi'); else if (novita) suona(novita); else if (inCarta) suona('carta');
     }
     if (!viaggio && !sfida && !recita) { setVista(ferma(dopo, passaggi)); return; }
     let v: Vista = { ...ferma(prima, passaggi), viaggio: viaggio || recita, sfida };
@@ -81,6 +88,17 @@ export function usaPartita(iniziale: Stato) {
       mostra({ festa: { tipo: 'prigione', ids: [id] }, prigione: [...v.prigione, id], avviso: `${nome(dopo, id)} finisce in prigione` }); await attendi(PRIGIONE);
       mostra({ festa: null, avviso: null });
     }
+    if (nuovaCozza) {
+      suono('cozza');
+      mostra({ festa: { tipo: 'cozza', ids: [io] }, cozze: [...v.cozze, io], avviso: `${nome(dopo, io)} è la cozza di ${nome(dopo, nuovaCozza.bersaglio)}` }); await attendi(COZZA);
+    } else if (nuovoAstemio) {
+      suono('astemio');
+      mostra({ festa: { tipo: 'astemio', ids: [io] }, astemi: [...v.astemi, io], avviso: `Solo acqua per ${nome(dopo, io)}` }); await attendi(ASTEMIO);
+    } else if (giraVerso) {
+      suono('cambio');
+      mostra({ festa: { tipo: 'cambio', ids: [], orario: dopo.verso === 1 }, avviso: 'Si cambia giro!' }); await attendi(CAMBIO);
+    }
+    if (novita) mostra({ festa: null, avviso: null });
     for (const e of eventi) {
       if (salta.current) break;
       if (e.tipo === 'dado') {

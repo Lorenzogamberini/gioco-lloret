@@ -1,5 +1,5 @@
 /** Suoni generati nel codice: nessun file da scaricare. Senza dipendenze, cosi' si provano da soli. */
-export type Suono = 'dado' | 'passo' | 'avviso' | 'carta' | 'scambio' | 'moneta' | 'brindisi' | 'prigione' | 'libera' | 'vittoria';
+export type Suono = 'dado' | 'passo' | 'avviso' | 'carta' | 'scambio' | 'moneta' | 'brindisi' | 'prigione' | 'libera' | 'vittoria' | 'cozza' | 'astemio' | 'cambio';
 
 /** Scrive un suono a partire dall'istante `t`; `n` cambia l'altezza dei passi. */
 export function componi(c: BaseAudioContext, out: AudioNode, nome: Suono, t: number, n = 0): void {
@@ -37,6 +37,13 @@ export function componi(c: BaseAudioContext, out: AudioNode, nome: Suono, t: num
       nota(900, 0, 0.42, 0.14, 'sine', 160); colpo(0.42, 0.3, 1.3, 320, 0.8, 120); tintinna(240, 0.42, 0.9, 0.3); tintinna(410, 0.44, 0.7, 0.16);
       nota(196, 0.95, 0.24, 0.22, 'triangle'); nota(185, 1.17, 0.5, 0.22, 'triangle', 170); break;
     case 'libera': [0, 0.12, 0.24].forEach((da) => tintinna(520, da, 0.16, 0.16)); colpo(0.9, 0.35, 0.5, 300, 1, 1600); nota(392, 0.95, 0.3, 0.2, 'triangle', 660); break;
+    case 'cozza':
+      nota(150, 0, 0.5, 0.12, 'sawtooth', 250); colpo(0.64, 0.09, 1.5, 900, 1, 400); nota(150, 0.64, 0.2, 0.5, 'triangle', 75);
+      nota(300, 1.38, 0.14, 0.3, 'sine', 640); break;
+    case 'astemio':
+      [523, 659, 784].forEach((f, i) => nota(f, i * 0.07, 0.22, 0.14)); [0, 1, 2, 3, 4, 5].forEach((k) => nota(420 + (k % 3) * 130, 0.78 + k * 0.1, 0.09, 0.24, 'sine', 880 + (k % 2) * 200));
+      nota(1047, 1.45, 0.4, 0.16); break;
+    case 'cambio': colpo(0, 0.55, 0.8, 1800, 1.4, 350); colpo(0.7, 0.8, 0.9, 350, 1.4, 2400); [392, 523, 659].forEach((f, i) => nota(f, 0.95 + i * 0.13, 0.28, 0.2, 'triangle')); break;
     case 'vittoria':
       ([[523, 0, 0.16], [523, 0.17, 0.16], [523, 0.34, 0.16], [784, 0.51, 0.5], [659, 1.02, 0.17], [784, 1.2, 0.17], [1047, 1.38, 1.3]] as const).forEach(([f, da, d]) => { nota(f, da, d + 0.12, 0.2, 'sawtooth'); nota(f / 2, da, d + 0.12, 0.2, 'triangle'); });
       [659, 784].forEach((f) => nota(f, 1.38, 1.4, 0.09, 'sawtooth')); [0.51, 1.38, 1.7, 2.02].forEach((da) => colpo(da, 0.5, 0.45, 5200, 0.6)); break;

@@ -25,6 +25,8 @@ Su iPhone installa l'app **prima** di inserire i giocatori: Safari e l'app insta
 4. "Annulla tiro" torna indietro. Se chiudi il gioco, "Riprendi partita" riparte da dove eravate.
 
 Nel pannello "Turni" trovi l'ordine, gli effetti attivi, "Salta sempre le animazioni" e la grafica.
+Sulle pedine restano i segni degli effetti: gabbia per la prigione, piccola cozza per chi è cozza, anello azzurro per chi non beve.
+
 "Recap bevute", lì e a fine partita, dice quanto ha bevuto ognuno, quanto ha fatto bere e a chi. "Bevi" senza numero
 vale 1 sorso; waterfall, cocktail, vodka e bicchiere finale si contano a parte. Le sfide saltate non contano.
 

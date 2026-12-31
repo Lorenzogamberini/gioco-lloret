@@ -6,6 +6,7 @@ import { FOV, daAngolo, vistaGenerale, type Vista } from './inquadratura';
 import { geometriaPedina } from './pedine';
 import { casellaIn, centro, posto } from './percorso';
 import { creaBrindisi, geometriaGabbia, type Brindisi } from './feste';
+import { creaAcqua, creaCozza, creaGiro, geometriaAnelloAcqua, geometriaCozzetta, type Giro, type Recita } from './effetti';
 import { BRINDISI, LANCIO, SCAMBIO } from './tempi';
 
 export interface Situazione {
@@ -15,8 +16,10 @@ export interface Situazione {
   /** Durata del saltello in corso. */
   passo: number;
   dadi: { valori: number[]; gira: boolean } | null;
-  festa: { tipo: 'brindisi' | 'prigione' | 'libera' | 'vittoria'; ids: Id[] } | null;
+  festa: { tipo: 'brindisi' | 'prigione' | 'libera' | 'vittoria' | 'cozza' | 'astemio' | 'cambio'; ids: Id[]; orario?: boolean } | null;
   prigione: Id[];
+  /** Chi ha addosso la cozza o l'anello d'acqua. */
+  cozze: Id[]; astemi: Id[];
   /** Casella guardata da vicino. */
   zoom: number | null;
   /** La carta copre tutto: inutile disegnare. */
@@ -27,6 +30,8 @@ export interface Riquadro { x: number; y: number; w: number; h: number }
 interface Pedina {
   /** Gabbia: 0 in alto e invisibile, 1 a terra. */
   gabbia: THREE.Mesh; chiusa: number;
+  /** Segni che restano per tutto l'effetto: crescono e spariscono con dolcezza. */
+  cozzetta: THREE.Mesh; acqua: THREE.Mesh;
   gruppo: THREE.Group; corpo: THREE.Mesh; etichetta: THREE.Sprite; rapporto: number; altezza: number;
   casella: number; meta: THREE.Vector3; scala: number;
   salto: { da: THREE.Vector3; t: number; durata: number; alto: number } | null;
@@ -62,6 +67,9 @@ export class Scena {
   private readonly ombreDadi: THREE.Mesh[] = [];
   private lanci: { lancio: Lancio; t: number }[] = [];
   private readonly brindisi: Brindisi;
+  private readonly cozza: Recita;
+  private readonly bicchiere: Recita;
+  private readonly giro: Giro;
   private inizioFesta = 0;
   private readonly anello: THREE.Mesh;
   private readonly freccia: THREE.Mesh;
@@ -90,6 +98,7 @@ export class Scena {
     const modello = new Materia({ vertexColors: true, side: THREE.DoubleSide, ...(o.leggera ? {} : { roughness: 0.55 }) });
     const geoBase = new THREE.CylinderGeometry(0.5, 0.56, 0.16, 24).translate(0, 0.08, 0), geoOmbra = new THREE.CircleGeometry(0.72, 20).rotateX(-Math.PI / 2).translate(0, 0.006, 0);
     const matOmbra = new THREE.MeshBasicMaterial({ color: '#12081f', transparent: true, opacity: 0.42, depthWrite: false });
+    const geoCozzetta = geometriaCozzetta(), geoAcqua = geometriaAnelloAcqua(), matAcqua = new THREE.MeshBasicMaterial({ vertexColors: true });
     const geoGabbia = geometriaGabbia(), ferro = new Materia({ vertexColors: true });
     for (const g of giocatori) {
       const gruppo = new THREE.Group(), geo = geometriaPedina(g.pedina);
@@ -99,9 +108,11 @@ export class Scena {
       corpo.castShadow = base.castShadow = !o.leggera;
       const e = etichetta(g.nome, g.colore), altezza = geo.boundingBox!.max.y + 0.16;
       const gabbia = new THREE.Mesh(geoGabbia, ferro); gabbia.visible = false; gabbia.castShadow = !o.leggera;
-      gruppo.add(new THREE.Mesh(geoOmbra, matOmbra), base, corpo, gabbia);
+      const cozzetta = new THREE.Mesh(geoCozzetta, modello), acqua = new THREE.Mesh(geoAcqua, matAcqua);
+      for (const x of [cozzetta, acqua]) { x.visible = false; x.scale.setScalar(0.001); }
+      gruppo.add(new THREE.Mesh(geoOmbra, matOmbra), base, corpo, gabbia, cozzetta, acqua);
       this.scena.add(gruppo, e.sprite);
-      this.pedine.set(g.id, { gruppo, corpo, gabbia, chiusa: 0, etichetta: e.sprite, rapporto: e.rapporto, altezza, casella: 0, meta: new THREE.Vector3(), scala: 0.4, salto: null, livello: 0, affollata: false, fianco: 0 });
+      this.pedine.set(g.id, { gruppo, corpo, gabbia, chiusa: 0, cozzetta, acqua, etichetta: e.sprite, rapporto: e.rapporto, altezza, casella: 0, meta: new THREE.Vector3(), scala: 0.4, salto: null, livello: 0, affollata: false, fianco: 0 });
     }
 
     const oro = new THREE.MeshBasicMaterial({ color: '#5fffc8', transparent: true, opacity: 0.95, fog: false });
@@ -116,7 +127,8 @@ export class Scena {
       this.dadi.push(d); this.ombreDadi.push(ombra); this.scena.add(d, ombra);
     }
     this.brindisi = creaBrindisi(new Materia({ vertexColors: true }));
-    this.scena.add(this.brindisi.gruppo);
+    this.cozza = creaCozza(modello); this.bicchiere = creaAcqua(modello); this.giro = creaGiro(modello);
+    this.scena.add(this.brindisi.gruppo, this.cozza.gruppo, this.bicchiere.gruppo, this.giro.gruppo);
     // Si parte bassi sulla spiaggia, con mare e tramonto, e si sale verso il tabellone.
     this.camera.position.set(3.5, 2.2, 15);
     this.raf = requestAnimationFrame(this.fotogramma);
@@ -231,6 +243,10 @@ export class Scena {
     const festa = s.festa, tf = (performance.now() - this.inizioFesta) / 1000;
     if (festa) attivo = true;
     this.brindisi.muovi(festa?.tipo === 'brindisi' ? (tf * 1000) / BRINDISI : null);
+    const attore = festa && (festa.tipo === 'cozza' || festa.tipo === 'astemio') ? this.pedine.get(festa.ids[0]) : undefined, luogo = attore?.gruppo.position ?? this.mira, grande = attore?.gruppo.scale.y ?? 1;
+    this.cozza.muovi(festa?.tipo === 'cozza' ? tf * 1000 : null, luogo, grande);
+    this.bicchiere.muovi(festa?.tipo === 'astemio' ? tf * 1000 : null, luogo, grande);
+    this.giro.muovi(festa?.tipo === 'cambio' ? tf * 1000 : null, !!festa?.orario);
     const alto = Math.asin(THREE.MathUtils.clamp((this.camera.position.y - this.mira.y) / this.camera.position.distanceTo(this.mira), 0, 1));
     const inclina = Math.max(0, alto - RAD(32)) * 0.95, su = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
     for (const [id, q] of this.pedine) {
@@ -264,9 +280,15 @@ export class Scena {
         q.gabbia.position.y = 0.17 + (1 - q.chiusa ** 2) * 6;
         q.gabbia.rotation.z = festa?.tipo === 'libera' && festa.ids.includes(id) ? Math.sin(tf * 34) * 0.07 * Math.max(0, 1 - tf) : 0;
       }
+      for (const [segno, chi, tipo] of [[q.cozzetta, s.cozze, 'cozza'], [q.acqua, s.astemi, 'astemio']] as const) {
+        // durante la scenetta il segno compare solo verso la fine
+        const meta = chi.includes(id) && !(festa?.tipo === tipo && festa.ids.includes(id) && tf < 1.3) ? 1 : 0.001, ora = segno.scale.x;
+        if (Math.abs(ora - meta) > 0.004) { segno.scale.setScalar(THREE.MathUtils.lerp(ora, meta, verso(11, dt))); attivo = true; } else if (ora !== meta) segno.scale.setScalar(meta);
+        segno.visible = segno.scale.x > 0.02;
+      }
       // nomi: sempre quello di chi gioca, gli altri se c'e' posto o se si guarda da vicino
       const vicino = s.zoom === q.casella, e = q.etichetta, d = g.scale.y;
-      e.visible = d > 0.05 && !s.dadi && (festa ? festa.tipo !== 'brindisi' && festa.ids.includes(id) : suo || vicino || (!q.affollata && !s.viaggio && s.zoom === null));
+      e.visible = d > 0.05 && !s.dadi && (festa ? !['brindisi', 'cozza', 'astemio'].includes(festa.tipo) && festa.ids.includes(id) : suo || vicino || (!q.affollata && !s.viaggio && s.zoom === null));
       const h = suo && !vicino ? (s.viaggio ? 0.3 : 0.4) : vicino ? Math.max(0.072, d * 0.36) : 0.25;
       e.scale.set(h * q.rapporto, h, 1);
       // il nome sta sopra la pedina sullo schermo, da qualunque altezza si guardi

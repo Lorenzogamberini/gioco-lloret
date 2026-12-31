@@ -19,7 +19,7 @@ test('ogni suono si sente, non distorce e finisce', async ({ page }) => {
   const r = await page.evaluate(async (js) => {
     const m = await import(URL.createObjectURL(new Blob([js], { type: 'text/javascript' })));
     const esito: Record<string, { picco: number; coda: number }> = {};
-    for (const nome of ['dado', 'passo', 'avviso', 'carta', 'scambio', 'moneta', 'brindisi', 'prigione', 'libera', 'vittoria']) {
+    for (const nome of ['dado', 'passo', 'avviso', 'carta', 'scambio', 'moneta', 'brindisi', 'prigione', 'libera', 'vittoria', 'cozza', 'astemio', 'cambio']) {
       const c = new OfflineAudioContext(1, 44100 * 3.5, 44100);
       m.componi(c, c.destination, nome, 0.01, 5);
       const d = (await c.startRendering()).getChannelData(0);
@@ -66,6 +66,30 @@ test('prigione: gabbia, turno saltato, liberazione', async ({ page }, info) => {
   await page.getByRole('button', { name: /^Tira/ }).click();
   await page.getByRole('button', { name: 'Salta animazione' }).click();
   expect((await salvata(page)).prigione).toEqual(['g0']);
+});
+
+for (const [n, testo, secondi] of [[27, 'Marco è la cozza di Giulia', [0.35, 1.0]], [25, 'Solo acqua per Marco', [0.5, 1.0]], [30, 'Si cambia giro!', [0.3, 1.2]]] as const) test(`casella ${n}: scenetta, segno che resta, salta`, async ({ page }, info) => {
+  const inizio = dopo(situazione(4, [n - 1, 5, 12, 20], digitale), { tipo: 'tira', valori: [1] });
+  const chiudi = async () => { if (n === 27) await page.getByRole('dialog').getByRole('button', { name: 'Giulia' }).click(); await page.getByRole('button', { name: 'Fatto' }).click(); };
+  await riprendi(page, inizio, false);
+  await chiudi();
+  await expect(page.locator('.avviso')).toHaveText(testo);
+  const da = Date.now();
+  for (const [i, s] of secondi.entries()) { await page.waitForTimeout(Math.max(0, s * 1000 - (Date.now() - da))); await foto(page, info.project.name, `8${n % 10}-${n}-${i}`); }
+  await expect(page.getByRole('heading', { name: /Tocca a/ })).toBeVisible();
+  await controllaLayout(page);
+  await scenaFerma(page);
+  await foto(page, info.project.name, `8${n % 10}-${n}-dopo`);
+  const s = await salvata(page);
+  expect([s.cozze.length, s.astemi.length, s.verso]).toEqual([n === 27 ? 1 : 0, n === 25 ? 1 : 0, n === 30 ? -1 : 1]);
+  await page.getByRole('button', { name: 'Annulla tiro' }).click();
+  // la stessa scenetta, saltata a meta'
+  await page.evaluate(() => sessionStorage.clear());
+  await riprendi(page, inizio, false);
+  await chiudi();
+  await page.getByRole('button', { name: 'Salta animazione' }).click();
+  await expect(page.locator('.avviso')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Tira/ })).toBeVisible({ timeout: 1000 });
 });
 
 test('vittoria: giro di camera, coriandoli, campione', async ({ page }, info) => {
