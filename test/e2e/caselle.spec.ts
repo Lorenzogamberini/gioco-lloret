@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { controllaLayout } from './aiuti';
+import { controllaLayout, riprendi, scenaFerma, situazione } from './aiuti';
 
 test('pagina iniziale e pagina di controllo', async ({ page }, info) => {
   const errori: string[] = [], esterne: string[] = [];
@@ -42,4 +42,7 @@ test('funziona offline dopo il primo caricamento', async ({ page, context, brows
     return risultati.filter(Boolean);
   });
   expect(rotte).toEqual([]);
+  // anche la partita in 3D parte senza rete
+  await riprendi(page, situazione(4, [], { dado: 'digitale', dadi: 1 }), false);
+  await scenaFerma(page);
 });
